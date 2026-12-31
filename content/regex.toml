@@ -1,0 +1,1064 @@
+id = "regex"
+name = "Regex"
+tagline = "describe text without listing it"
+about = "You want to point at text you have never seen. So you stop naming things, and start describing their shape."
+
+[[lesson]]
+id = "literal"
+title = "Say what you see"
+question = "How do you point at text?"
+outro = "You can point at text you already know. But what if you only know part of it?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Welcome. Lie down, relax, this only hurts the parts you do not need.
+
+On the right is some text. The underlined pieces are the targets. Type something that lands on them, and only on them. No rules yet. What would you try first?'''
+text = '''the cat sat
+a dog ran
+the cat slept'''
+solution = '''cat'''
+hints = ["What do both targets have in common? Everything.", "Just type the word."]
+after = '''You typed a word and it found itself. That feels too simple to be worth a name, but you just wrote a program: a small text that finds other text.'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''Now without the machine helping. The pattern is `cat`. How many matches are in this text?'''
+show = '''Cat concatenates a cat.'''
+answers = ["2", "two"]
+after = '''Two. One hides inside con*cat*enates. The engine has no idea what a word is. It only sees one symbol after another: c, then a, then t.'''
+hints = ["Does the engine know what a word is?", "Look inside the long word. And is `C` the same symbol as `c`?"]
+[[lesson.step.traps]]
+when = "1"
+reply = "You are reading like a human, in words. The engine reads letter by letter. Is there a c, a, t in a row anywhere else?"
+[[lesson.step.traps]]
+when = "3"
+reply = "You counted `Cat`. To you it is the same word. Is `C` the same symbol as `c`?"
+
+[[lesson.step]]
+kind = "ask"
+say = '''So picture how the engine does it. It stands before the first letter of `a cat` with the pattern `cat`. The first letter is `a`. What does it do?'''
+[[lesson.step.options]]
+text = "It gives up, the text does not start with cat"
+reply = "Then it could never have found the second match, deep inside a line. So what must it try after a failure?"
+[[lesson.step.options]]
+text = "It moves one place to the right and tries again"
+reply = "Yes. Try here. Fail. Step right. Try again. That stubborn walk is the whole engine, and everything later is built on it."
+right = true
+[[lesson.step.options]]
+text = "It jumps to the next word"
+reply = "It would need to know what a word is. We just saw that it does not. What is the smallest jump possible?"
+
+[[lesson.step]]
+kind = "define"
+term = "Regular expression"
+formal = '''A string in a small formal language that denotes a set of strings. An engine reports the places in a text where a member of that set occurs.'''
+plain = '''A description of text, written as text. `cat` describes a set with one member. Soon your sets will have millions.'''
+show = '''pattern   cat
+set       { "cat" }'''
+
+[[lesson.step]]
+kind = "define"
+term = "Literal"
+formal = '''A symbol in a pattern that matches exactly itself.'''
+plain = '''Most characters just mean themselves. The interesting ones are those that do not, and you are about to meet the first.'''
+show = '''c  matches  c'''
+
+[[lesson]]
+id = "dot"
+title = "The one that is not itself"
+question = "How do you say: something goes here, I do not care what?"
+outro = "The dot does not care at all. Usually you care a little. How do you say: one of these, but nothing else?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Three targets this time, and each has a different letter in the middle. One pattern has to land on all of them.
+
+There is a symbol that means "any one character". It is the smallest mark on your keyboard.'''
+text = '''cat
+cot
+cut
+ct
+coat'''
+solution = '''c.t'''
+hints = ["Which part is the same in all three? Which part changes?", "The smallest mark is the dot. Put it where the letter changes."]
+after = '''One small mark, and your set went from one member to every possible c, something, t.'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''Look at `ct` in that text. The pattern `c.t` did not match it. Why not?'''
+[[lesson.step.options]]
+text = "The dot needs exactly one character, and there is none"
+reply = "Right. The dot is flexible about *which* character, and strict about *how many*. Keep those two ideas apart. They get separate tools."
+right = true
+[[lesson.step.options]]
+text = "The line is too short for the engine"
+reply = "The engine has no opinion on length. Walk it: c fits c. Now the dot has to stand on something. What is next?"
+[[lesson.step.options]]
+text = "The dot only matches vowels"
+reply = "Would `c9t` match? Nothing told the dot about vowels. So what did the dot want that it could not get?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Now a trap. Match the file names that really end in dot txt.'''
+text = '''a.txt
+b.txt
+c_txt
+d7txt'''
+solution = '''.\.txt'''
+hints = ["Your dot is matching things that are not dots. How do you take its power away?", "A backslash before a special symbol makes it ordinary: `\\.`", "One any character, then a real dot, then txt."]
+after = '''The backslash took the magic away. The same symbol now has two lives: `.` is anything, `\.` is a dot.'''
+[[lesson.step.traps]]
+when = '''..txt'''
+reply = '''You wrote a dot to mean a dot. But we just agreed that it means anything, and `_` is also anything. How could you tell the engine: this one, I mean it literally?'''
+[[lesson.step.traps]]
+when = '''\.txt'''
+reply = '''The real dot is solved. But the targets are the whole name. What stands before the dot?'''
+
+[[lesson.step]]
+kind = "define"
+term = "Metacharacter"
+formal = '''A character with a syntactic role in the pattern language instead of a literal meaning. In most flavors: `. ^ $ * + ? ( ) [ ] { } | \`'''
+plain = '''A symbol that talks about text instead of being text. There are about fourteen of them, and they are the entire language.'''
+show = '''.  * +  ?  ( )  [ ]  { }  |  ^  $  \'''
+
+[[lesson.step]]
+kind = "define"
+term = "Escape"
+formal = '''A backslash placed before a metacharacter, which makes it match itself. Before some letters it does the reverse and gives a special meaning.'''
+plain = '''The backslash means: switch the meaning of the next symbol. Special becomes plain. Plain sometimes becomes special.'''
+show = '''.    any character
+\.   a dot
+\\   a backslash'''
+
+[[lesson]]
+id = "class"
+title = "One of these"
+question = "How do you allow some characters and refuse the rest?"
+outro = "Classes choose which character. You still have no way to choose how many."
+
+[[lesson.step]]
+kind = "regex"
+say = '''People cannot agree on how to spell this colour. Match both real spellings, and not the broken ones.
+
+Square brackets hold a list of allowed characters, and stand for exactly one of them.'''
+text = '''gray
+grey
+groy
+gr4y'''
+solution = '''gr[ae]y'''
+hints = ["Only one position changes. What may stand there?", "Put the two allowed letters inside `[ ]`, with nothing between them."]
+after = '''`[ae]` is a dot that learned some manners.'''
+[[lesson.step.traps]]
+when = '''gr.y'''
+reply = '''The dot lets everybody in, even `4`. Can you give the door a guest list?'''
+[[lesson.step.traps]]
+when = '''gr[ae]'''
+reply = '''The door works. But you left before the word ended. What comes after it?'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''Careful with this one. How many characters does the pattern `[cat]` match in a single match?'''
+answers = ["1", "one"]
+after = '''One. Brackets are a set and not a word. `[cat]`, `[tac]` and `[act]` are the same pattern.'''
+hints = ["How many characters did `[ae]` match a moment ago?"]
+[[lesson.step.traps]]
+when = "3"
+reply = "Then `[ae]` would have matched two letters in grey. Did it? So what are brackets: a word, or a list of choices?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Typing every letter gets old. Inside brackets, `a-f` means everything from a to f, and you can put ranges side by side.
+
+Match every hex digit pair. Small letters only.'''
+text = '''ff
+0a
+g1
+9c
+FF'''
+hidden = '''b7
+h0
+3z'''
+solution = '''[0-9a-f][0-9a-f]'''
+hints = ["What may stand in one position? A digit, or a letter up to f.", "`[0-9a-f]` is one position. How many positions are there?"]
+after = '''Two ranges in one bracket still stand for one character. Two characters need two brackets, at least for now.'''
+[[lesson.step.traps]]
+when = '''[0-9a-f]'''
+reply = '''That is one position. A pair has two. What do you have to say twice?'''
+[[lesson.step.traps]]
+when = '''[0-9][a-f]'''
+reply = '''You fixed an order: digit first, then letter. Does `ff` follow it?'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''Now flip it. If the first symbol inside the brackets is `^`, the list becomes a list of the *forbidden*.
+
+Match every single character here that is not a digit and not a space.'''
+text = '''4 8 x 15
+16 ? 23 42'''
+hidden = '''7 ! 0'''
+solution = '''[^0-9 ]'''
+hints = ["What is the forbidden list? Digits, and one more thing.", "`[^0-9 ]` with a real space inside."]
+after = '''Refusing is often easier than listing. You could never list every strange symbol, but you can list what is normal.'''
+[[lesson.step.traps]]
+when = '''[^0-9]'''
+reply = '''You caught spaces as well. A space is a character like any other. Where do you put it to refuse it?'''
+[[lesson.step.traps]]
+when = '''[x?]'''
+reply = '''You listed what you saw. What did the shape have in common?'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''One check. The pattern is `q[^u]` and the text is `Iraq`, with nothing after the q. Does it match?'''
+[[lesson.step.options]]
+text = "Yes, there is no u after the q"
+reply = "Read `[^u]` slowly: *one character* that is not u. After the q there is... what, exactly?"
+[[lesson.step.options]]
+text = "No, the class still needs a character to stand on"
+reply = "Exactly. It says *something that is not u*, which is different from *no u*. That difference has bitten everybody. Much later you will get the tool for the other one."
+right = true
+
+[[lesson.step]]
+kind = "define"
+term = "Character class"
+formal = '''A bracket expression `[...]` that matches exactly one character from the given set. `[^...]` matches exactly one character outside that set.'''
+plain = '''A guest list for one position. With `^` at the front, a ban list for one position. Most metacharacters lose their magic inside.'''
+show = '''[aeiou]     one vowel
+[a-z0-9]    one small letter or digit
+[^,]        one character, not a comma
+[.]         a real dot'''
+
+[[lesson]]
+id = "shorthand"
+title = "Three letters for everything"
+question = "Can the common classes be shorter?"
+outro = "Your patterns still get longer whenever the text does. Time to fix that."
+
+[[lesson.step]]
+kind = "regex"
+say = '''Digits come up so often that they have a short name: `\d`. Here the backslash works in the other direction, and gives a plain letter a power.
+
+Match the times.'''
+text = '''start 09:41
+end 17:05
+ratio 4:3
+late ab:cd'''
+solution = '''\d\d:\d\d'''
+hints = ["Describe one time out loud: digit, digit, colon...", '''`\d\d:\d\d`''']
+after = '''Say it aloud: digit digit colon digit digit. When you can read a pattern aloud, you understand it.'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''There are three of these: `\d` for digits, `\w` for word characters, `\s` for blank space. In capitals, `\D` `\W` `\S`, they mean the opposite.
+
+`\w` is meant for names in code. So which of these does `\w` refuse?'''
+[[lesson.step.options]]
+text = "7"
+reply = "Is `item7` a fair name in most languages? Then 7 had better be a word character."
+[[lesson.step.options]]
+text = "_"
+reply = "Programmers write `snake_case` all day. A class made for names could not refuse it."
+[[lesson.step.options]]
+text = "the hyphen"
+reply = "Right. In code a hyphen means minus, so it cannot be part of a name. `\\w` is letters, digits and underscore, and that is why it cuts `dark-mode` in two."
+right = true
+
+[[lesson.step]]
+kind = "regex"
+say = '''Match the two characters around each gap: the last symbol of a word, the blank, and the first symbol of the next word. Some gaps are not plain spaces.'''
+text = '''ab cd
+12	34
+x_ _y
+no-gap'''
+solution = '''\w\s\w'''
+hints = ["Three positions. Name each one.", '''Word character, blank, word character.''']
+after = '''`\s` caught the tab too. To your eyes a tab looks like many spaces. To the engine it is one character.'''
+[[lesson.step.traps]]
+when = '''\w \w'''
+reply = '''You typed a real space, and one of those gaps is a tab. Which shorthand covers every kind of blank?'''
+
+[[lesson.step]]
+kind = "define"
+term = "Shorthand class"
+formal = '''An escape that stands for a predefined character class. In ASCII: `\d` is `[0-9]`, `\w` is `[A-Za-z0-9_]`, `\s` is space, tab, newline and other white space. Capitals negate.'''
+plain = '''Nicknames for common guest lists. Many modern engines stretch them over Unicode, so `\d` may also match Arabic digits like ٣. When you mean only 0 to 9, write `[0-9]`.'''
+show = '''\d  digit         \D  not a digit
+\w  word symbol   \W  not a word symbol
+\s  blank         \S  not a blank'''
+
+[[lesson]]
+id = "quantifier"
+title = "How many"
+question = "How do you say: keep going?"
+outro = "You can describe any amount of anything. But your patterns float: they match anywhere on the line. How do you nail one down?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Match each whole number. You do not know how long they are, and `\d\d\d\d` will not save you.
+
+A `+` after something means: one or more of that.'''
+text = '''7 lives
+42 answers
+1984 books'''
+hidden = '''100000 cells'''
+solution = '''\d+'''
+hints = ["One digit is `\\d`. Now say: one or more of it.", '''`\d+`''']
+after = '''The pattern stopped growing with the text. This is the moment regex becomes worth it.'''
+[[lesson.step.traps]]
+when = '''\d'''
+reply = '''Now every digit is a separate match. You want them to stick together. What says: and more of the same?'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''In the pattern `ab+`, what exactly is repeated?'''
+[[lesson.step.options]]
+text = "ab, so it matches ababab"
+reply = "Tempting. But then how would you ever repeat only the b? The `+` looks at the *one* thing just before it. What is that?"
+[[lesson.step.options]]
+text = "Only the b, so it matches abbbb"
+reply = "Yes. A quantifier holds on to the single item at its left: one character, or one class. Repeating more than that needs a wrapper, and you will get it soon."
+right = true
+
+[[lesson.step]]
+kind = "regex"
+say = '''The `+` has two siblings. `?` means zero or one: it is optional. `*` means zero or more.
+
+Match both spellings, and nothing else.'''
+text = '''color
+colour
+colouur
+colr'''
+hidden = '''colo7r'''
+solution = '''colou?r'''
+hints = ["Which single letter may be missing?", "Put `?` right after the letter that is optional."]
+after = '''`u?` reads as: maybe a u. '''
+[[lesson.step.traps]]
+when = '''colou*r'''
+reply = '''The star allows any number of u. How many should be allowed at most?'''
+[[lesson.step.traps]]
+when = '''colo.?r'''
+reply = '''The dot allows any letter there, even a 7. Which single letter may appear?'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''And when you want an exact amount, braces. `{3}` is exactly three. `{2,4}` is two to four. `{2,}` is two or more.
+
+Match the phone numbers: three digits, a hyphen, four digits.'''
+text = '''call 555-0199
+or 555-0142
+not 55-019'''
+hidden = '''maybe 555-01'''
+solution = '''\d{3}-\d{4}'''
+hints = ["Digit, three times. Then a plain hyphen.", '''`\d{3}-` and then the rest.''']
+after = '''And now you see that the other three were never special. `?` is `{0,1}`, `*` is `{0,}`, and `+` is `{1,}`.'''
+[[lesson.step.traps]]
+when = '''\d+-\d+'''
+reply = '''Too relaxed. That accepts any amount of digits. You know the exact amounts. Say them.'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''A strange one. The pattern is `x*` and the text is `aaa`. There is no x anywhere. Does the pattern match? Answer yes or no.'''
+answers = ["yes"]
+after = '''Yes. Zero x is a legal amount of x, and there are zero of them right at the start. The star can never fail. It can only match nothing, very proudly. When a pattern matches everywhere, look for a star.'''
+hints = ["What is the smallest amount that `*` accepts?", "Are there zero x at the start of the text?"]
+[[lesson.step.traps]]
+when = "no"
+reply = "The star says zero or more. You are standing at the start of `aaa`. Are there zero x in front of you?"
+
+[[lesson.step]]
+kind = "define"
+term = "Quantifier"
+formal = '''A postfix operator that says how many times in a row the preceding item may match: `?` is {0,1}, `*` is {0,}, `+` is {1,}, and `{n,m}` is any count from n to m.'''
+plain = '''Classes answer *which*. Quantifiers answer *how many*. A quantifier holds only the one item right before it.'''
+show = '''a?      none or one
+a*      none or more
+a+      one or more
+a{2,4}  two to four'''
+
+[[lesson]]
+id = "anchor"
+title = "Nails"
+question = "How do you match a place instead of a character?"
+outro = "You can nail a pattern to a line. What about nailing it to a word?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Only the errors that *start* a line. Look at the last line: same letters, wrong place.
+
+`^` outside of brackets means: the line starts here.'''
+text = '''error: disk full
+error: no brain
+no error here'''
+solution = '''^error'''
+hints = ["The word is the same everywhere. What differs is where it stands.", "Put `^` before the word."]
+after = '''Notice what is highlighted: only the word. The `^` took no character. It checked a position, and then stepped aside.'''
+[[lesson.step.traps]]
+when = '''error:'''
+reply = '''Clever, the colon separates them today. But you were asked about position. What if a line said `no error: ok`?'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''Its partner `$` means: the line ends here.
+
+Match the spaces hiding at the ends of lines, and leave the other spaces alone. They show as faint dots.'''
+text = '''clean line
+dirty line   
+  indented
+two words  '''
+hidden = '''one more '''
+solution = ''' +$'''
+hints = ["What character? How many of them? And where?", "A space, then `+`, then `$`."]
+after = '''That pattern has cleaned up more code than any programmer alive.'''
+[[lesson.step.traps]]
+when = ''' $'''
+reply = '''You caught only the last space of each. How do you take the whole run?'''
+[[lesson.step.traps]]
+when = ''' +'''
+reply = '''Every run of spaces. Now nail it to the end.'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''Both nails together. Match the lines that are *entirely* one number.'''
+text = '''42
+room 42
+42nd street
+7'''
+hidden = '''4 2
+1000'''
+solution = '''^\d+$'''
+hints = ["Start, digits, end. Nothing else is allowed in.", '''`^\d+$`''']
+after = '''This is the difference between *contains* and *is*. `\d+` asks if there is a number somewhere. `^\d+$` asks if the line is a number. Mixing those up is the oldest bug in form validation.'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''What is the pattern `^$` good for? Finish the sentence with one word: it matches lines that are...'''
+answers = ["empty", "blank"]
+after = '''Start, and at once end. Only an empty line can do that.'''
+hints = ["Between the start and the end there is... what?"]
+
+[[lesson.step]]
+kind = "define"
+term = "Anchor"
+formal = '''A zero width assertion that succeeds only at a certain position. In multiline mode, which is on here, `^` and `$` match at the start and end of every line. Without it, usually only at the ends of the whole text.'''
+plain = '''A pattern part that matches a place between characters. It takes nothing, it only checks.'''
+show = '''^   the line starts here
+$   the line ends here'''
+
+[[lesson]]
+id = "boundary"
+title = "The edge of a word"
+question = "The engine does not know words. Can you teach it?"
+outro = "You can nail one word. What if any of several words will do?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Back to the cat. Now I want only the word on its own. Use what you have. Where does it hurt?
+
+If you get stuck, there is one more nail: `\b`, the edge between a word character and anything else.'''
+text = '''the cat sat
+concat it
+category
+cat'''
+hidden = '''(cat)
+bobcat'''
+solution = '''\bcat\b'''
+hints = ["What stands on each side of the real cats? Is it always a space?", "One `\\b` on each side."]
+after = '''Spaces would have failed twice: they get eaten into the match, and there is no space beside a word at the edge of a line or in brackets.'''
+[[lesson.step.traps]]
+when = ''' cat '''
+reply = '''Now the spaces are part of the match, and the lonely cat has none around it. Can you check for an edge without taking anything?'''
+[[lesson.step.traps]]
+when = '''\bcat'''
+reply = '''The left side is nailed. Look at `category`. What about the right side?'''
+[[lesson.step.traps]]
+when = '''cat\b'''
+reply = '''The right side is nailed. Look at `concat`. What about the left side?'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''How many places does `\b` match in this text? Count the edges.'''
+show = '''hi, you'''
+answers = ["4", "four"]
+after = '''Four: before h, after i, before y, after u. An edge is any place where one neighbour is a word character and the other is not. The start and the end of the text count as not.'''
+hints = ["Every word has two edges.", "How many words are there?"]
+[[lesson.step.traps]]
+when = "2"
+reply = "One per word? A word has a beginning. Does it have anything else?"
+[[lesson.step.traps]]
+when = "3"
+reply = "Close. Does the edge of the whole text count, when a letter stands beside it?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Match every whole word that starts with un.'''
+text = '''undo the unknown
+fun and sun
+run, unless tired'''
+hidden = '''un'''
+solution = '''\bun\w*'''
+hints = ["Where does it start? And then, how much more word follows?", "After `un` there may be any number of word characters, even zero."]
+after = '''A nail, a few letters, and the rest of the word. The star is right here, because `un` alone is still a word that starts with un.'''
+[[lesson.step.traps]]
+when = '''\bun\w+'''
+reply = '''You demanded at least one more letter after un. Is that part of the question?'''
+[[lesson.step.traps]]
+when = '''un\w*'''
+reply = '''You walked into the middle of `fun`. How do you insist on the start of a word?'''
+
+[[lesson.step]]
+kind = "define"
+term = "Word boundary"
+formal = '''The assertion `\b`, which succeeds at a position where exactly one side is a `\w` character. `\B` succeeds everywhere else.'''
+plain = '''The engine still does not know words. It only knows where word characters start and stop, and that turns out to be enough.'''
+show = '''\bcat\b   |cat|  yes     con|cat|  no'''
+
+[[lesson]]
+id = "group"
+title = "Or, and brackets"
+question = "How do you choose between whole words?"
+outro = "Those brackets were doing something else behind your back. They were remembering."
+
+[[lesson.step]]
+kind = "regex"
+say = '''Classes choose between characters. To choose between longer things, put `|` between them. It means: or.'''
+text = '''I have a cat
+I have a dog
+I have a cow'''
+solution = '''cat|dog'''
+hints = ["One thing, a bar, the other thing."]
+after = '''Left side, or right side. Simple. Now watch it bite.'''
+[[lesson.step.traps]]
+when = '''[catdog]+'''
+reply = '''A class is a bag of letters. `[catdog]+` is happy with `cocoa`. You want two whole words to choose from.'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''Somebody writes `^cat|dog$` and hopes for lines that are exactly cat or exactly dog. What did they really say?'''
+[[lesson.step.options]]
+text = "Exactly that. It works"
+reply = "Try it on the line `category`. Does the left side of the bar, all of it, find a match there?"
+[[lesson.step.options]]
+text = "Starts with cat, or ends with dog"
+reply = "Yes. The bar is the weakest glue there is. It splits the *entire* pattern, and takes the `^` to one side and the `$` to the other."
+right = true
+[[lesson.step.options]]
+text = "Starts with cat or dog"
+reply = "Where is the `$` in your reading? Cut the pattern at the bar and read each half alone."
+
+[[lesson.step]]
+kind = "regex"
+say = '''So we need to say how far the bar may reach. Round brackets do that, like in arithmetic.
+
+Match the lines that are exactly cat or exactly dog.'''
+text = '''cat
+dog
+category
+hotdog'''
+solution = '''^(cat|dog)$'''
+hints = ["Put the choice in `( )` and the nails outside."]
+after = '''Two times three plus one, or two times (three plus one). Same problem, same cure.'''
+[[lesson.step.traps]]
+when = '''^cat|dog$'''
+reply = '''That is the broken one! Which part of it should the bar be allowed to split?'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''A group is one item. So a quantifier can hold it, all of it.
+
+Match every laugh, whole. A laugh is two or more ha.'''
+text = '''ha
+haha
+hahahaha
+haaaa'''
+hidden = '''hahaha'''
+solution = '''(ha){2,}'''
+hints = ["What is the thing that repeats? Wrap it.", "Braces can say: two or more."]
+after = '''Remember `ab+`, where only the b repeated? This is the wrapper I promised.'''
+[[lesson.step.traps]]
+when = '''ha{2,}'''
+reply = '''Which item is the quantifier holding? Look at what stands directly to its left.'''
+[[lesson.step.traps]]
+when = '''(ha)+'''
+reply = '''One ha is not a laugh. It is politeness. What is the minimum?'''
+
+[[lesson.step]]
+kind = "define"
+term = "Alternation"
+formal = '''The operator `|`, which matches either of its operands. It binds weaker than sequence, which binds weaker than quantifiers. Backtracking engines try the left operand first.'''
+plain = '''Or. It cuts everything around it in half, unless brackets hold it back.'''
+show = '''binds tightest    a*
+then              ab
+binds weakest     a|b'''
+
+[[lesson.step]]
+kind = "define"
+term = "Group"
+formal = '''A subpattern in `( )`, treated as a single item. `( )` also captures the text it matched. `(?: )` groups without capturing.'''
+plain = '''Brackets make many symbols act as one, so you can repeat them, or choose between them.'''
+show = '''(ha)+      repeats ha
+(?:ha)+    the same, but remembers nothing'''
+
+[[lesson]]
+id = "capture"
+title = "What the brackets remember"
+question = "Finding is nice. How do you change what you found?"
+outro = "The memory works after the match. Could a pattern look at its own memory, while it is still matching?"
+
+[[lesson.step]]
+kind = "replace"
+say = '''New tool. `s/old/new/` finds old and puts new in its place. It comes from *sed*, an editor from 1974 that still runs on every Linux machine.
+
+Turn every cat into a dog. Without the letter `g` at the end it stops after the first one on each line.'''
+text = '''cat and cat
+one cat'''
+solution = '''s/cat/dog/g'''
+hints = ["`s/what/with/` and then a flag.", "Look at the first line. Did you change both?"]
+after = '''Search and replace, with no menu and no mouse. It works the same on one line or on a million.'''
+[[lesson.step.traps]]
+when = '''s/cat/dog/'''
+reply = '''One cat escaped on the first line. Which flag says: all of them?'''
+
+[[lesson.step]]
+kind = "replace"
+say = '''Now the good part. Everything matched inside `( )` is remembered. In the replacement, `\1` brings back the first group, `\2` the second.
+
+Swap the names, so the family name comes last and the comma goes away.'''
+text = '''Lovelace, Ada
+Turing, Alan'''
+hidden = '''Hopper, Grace'''
+solution = '''s/(\w+), (\w+)/\2 \1/'''
+hints = ["Describe the line first: a word, a comma, a space, a word.", "Wrap each word in brackets.", '''Then put them back in the other order: `\2 \1`''']
+after = '''You never typed a single name. You described the shape, held on to two pieces, and dealt them out again.'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''How are groups numbered when they nest? For this pattern and the text `2026-01`, what is in group 2?'''
+show = '''pattern   ((\d+)-(\d+))
+text      2026-01'''
+answers = ["2026"]
+after = '''Count the opening brackets from left to right. The first `(` wraps it all, the second wraps the year, the third the month.'''
+hints = ["Number the opening brackets from the left.", "The second `(` opens where?"]
+[[lesson.step.traps]]
+when = "01"
+reply = "That is the third one. Which bracket opens first? Which opens second?"
+[[lesson.step.traps]]
+when = "2026-01"
+reply = "That is group 1, the outer pair. Which bracket opens next?"
+
+[[lesson.step]]
+kind = "replace"
+say = '''The dates are written day first. Turn them into year first, with hyphens. A slash inside the pattern would clash with the separator, so either escape it as `\/` or use another separator, like `s#old#new#`.'''
+text = '''due 31/12/2026
+born 05/07/1999'''
+hidden = '''from 01/02/2020 to 03/04/2021'''
+solution = '''s#(\d+)/(\d+)/(\d+)#\3-\2-\1#g'''
+hints = ["Three numbers, so three groups.", '''The replacement is the groups in reverse: `\3-\2-\1`''', "Did you allow two dates on one line?"]
+after = '''Written this way, dates sort correctly as plain text. That is why every sane log file does it.'''
+
+[[lesson.step]]
+kind = "define"
+term = "Capture group"
+formal = '''A subpattern in `( )` whose matched text is stored, numbered by the position of its opening bracket. If the group repeats, only its last round is kept.'''
+plain = '''A bracket with a memory. In sed style the replacement reads it with `\1`, and `&` is the whole match. Other tools write `$1`.'''
+show = '''s/(\w+)@(\w+)/\2 has \1/
+omar@site   becomes   site has omar'''
+
+[[lesson]]
+id = "backref"
+title = "Say that again"
+question = "Can a pattern match whatever it already matched?"
+outro = "Your patterns are getting strong. Now, who decides how much a `+` takes when it has a choice?"
+
+[[lesson.step]]
+kind = "ask"
+say = '''You want to find words typed twice, like `the the`. Somebody suggests `\w+ \w+`. What does that find?'''
+[[lesson.step.options]]
+text = "Any two words, the same or not"
+reply = "Right. The second `\\w+` has no idea what the first one took. It needs to look back."
+right = true
+[[lesson.step.options]]
+text = "Only doubled words"
+reply = "Does the second `\\w+` know what the first one matched? What in the pattern would tell it?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''You used `\1` in a replacement to bring back a group. It also works *inside* the pattern. There it means: the same text again.
+
+Find the doubled words.'''
+text = '''the the cat
+it is is fine
+this is good
+the then'''
+hidden = '''no no no way'''
+solution = '''\b(\w+) \1\b'''
+hints = ["Capture a word, then a space, then ask for the same again.", '''`(\w+) \1` is close. Look at `this is`. Where does the first word have to start?''', '''And look at `the then`. Nail both ends with `\b`.''']
+after = '''The pattern now depends on what it finds along the way. Keep that in mind: in the next world it turns out that this breaks the mathematics.'''
+[[lesson.step.traps]]
+when = '''(\w+) \1'''
+reply = '''Look closely at `this is`. The end of one word repeats at the start of the next. Where must the words begin and end?'''
+[[lesson.step.traps]]
+when = '''\b(\w+) \1'''
+reply = '''The start is nailed. But `the then` begins with the same three letters. What is missing at the end?'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''Match the quoted parts. A quote that opens with `"` closes with `"`, and one that opens with `'` closes with `'`.'''
+text = '''say "hi" now
+say 'yo' now
+say "no' now'''
+solution = '''(["'])\w+\1'''
+hints = ["Capture the opening quote. It is one of two characters.", '''`(["'])` then a word, then the same quote again.''']
+after = '''You did not say which quote closes it. You said: the same one.'''
+[[lesson.step.traps]]
+when = '''["']\w+["']'''
+reply = '''That lets a quote open one way and close another. The end has to agree with the start. How do you say: the same?'''
+
+[[lesson.step]]
+kind = "define"
+term = "Backreference"
+formal = '''An escape such as `\1` that matches the exact text most recently captured by that group. Patterns with backreferences can describe languages that are not regular.'''
+plain = '''It repeats the *text*, and not the pattern. `(\d)\1` matches 77, but never 78.'''
+show = '''(\w)\1    ee, tt, 77
+\w\w      any two'''
+
+[[lesson]]
+id = "greed"
+title = "Greed"
+question = "When a pattern could stop at several places, which one does it take?"
+outro = "You can now control what gets taken. What if you want to look at something without taking it?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''Think first. The pattern is `<.+>`. What exactly does it match here? Write the matched text.'''
+show = '''<b>bold</b>'''
+answers = ["<b>bold</b>"]
+after = '''All of it. The dot is happy with `>` too, so `.+` ran to the end of the line, then stepped back only as far as it had to. It takes everything it can, and gives back as little as it must.'''
+hints = ["Is `>` a character that the dot accepts?", "The `+` takes as much as it can. Where is the *last* `>`?"]
+[[lesson.step.traps]]
+when = "<b>"
+reply = "That is what everybody hopes for. But is the dot allowed to match a `>`? Then what would make `.+` stop at the first one?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''So how do you get single tags? A `?` after a quantifier turns it around: take as little as you can, and more only when forced.'''
+text = '''<b>bold</b>
+<i>x</i> <u>y</u>'''
+solution = '''<.+?>'''
+hints = ["Your pattern is `<.+>`. Make the `+` lazy.", "`+?` is the lazy plus."]
+after = '''Same pattern, the other temper. The `?` has two jobs now: after an item it means maybe, after a quantifier it means take less.'''
+[[lesson.step.traps]]
+when = '''<.+>'''
+reply = '''Still greedy. One small symbol after the `+` changes its temper.'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''There is a better way than asking nicely. If a tag may not contain `>`, then *say so*. Match the same tags again, with no dot at all.'''
+text = '''<b>bold</b>
+<i>x</i> <u>y</u>'''
+solution = '''<[^>]+>'''
+forbid = [".", "?"]
+hints = ["Between `<` and `>` comes one or more of... which characters?", "Anything except `>`. You know how to write a ban list."]
+after = '''Greedy, lazy, it makes no difference now, because it *cannot* run past the end. Whenever you reach for `.*?`, ask what the text is not allowed to contain.'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''Match each quoted text by itself, quotes included.'''
+text = '''name="omar" age="30"
+empty=""'''
+hidden = '''a="x y" b="1.5"'''
+solution = '''"[^"]*"'''
+hints = ["What can never appear inside the quotes?", "One of the targets has nothing inside. Which quantifier allows nothing?"]
+after = '''Opening quote, no quotes, closing quote. This tiny shape is inside nearly every parser ever written.'''
+[[lesson.step.traps]]
+when = '''".*"'''
+reply = '''Greed again. It went from the first quote to the last quote on the line. What should the inside refuse?'''
+[[lesson.step.traps]]
+when = '''"[^"]+"'''
+reply = '''Look at the empty pair. What is the smallest amount that you allow inside?'''
+
+[[lesson.step]]
+kind = "define"
+term = "Greedy and lazy"
+formal = '''A greedy quantifier (`* + ? {n,m}`) tries the longest repetition first and gives characters back on failure. A lazy one (`*? +? ?? {n,m}?`) tries the shortest first and extends on failure.'''
+plain = '''Both accept the same texts. They differ in which match they *prefer* when there are several.'''
+show = '''text     <b>bold</b>
+<.+>     <b>bold</b>
+<.+?>    <b>
+<[^>]+>  <b>    and it never backs up'''
+
+[[lesson]]
+id = "lookahead"
+title = "Look, do not touch"
+question = "How do you check what comes next without taking it?"
+outro = "You can look forward. Turn around."
+
+[[lesson.step]]
+kind = "regex"
+say = '''Match the numbers that are followed by px, but match *only the number*.
+
+`(?=...)` stands still and peeks to the right. If what is inside would match there, the pattern goes on, and nothing has been taken.'''
+text = '''width: 120px
+height: 45em
+margin: 8px'''
+solution = '''\d+(?=px)'''
+hints = ["First the digits. Then peek for px.", '''`\d+(?=px)`''']
+after = '''You know this idea already. `$` and `\b` also check without taking. A lookahead is an anchor that you design yourself.'''
+[[lesson.step.traps]]
+when = '''\d+px'''
+reply = '''The right places, but you took the px with you. How do you check it and leave it there?'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''The opposite is `(?!...)`: go on only if this does *not* come next.
+
+Remember `Iraq`? Match every q that has no u after it. The end of a word counts.'''
+text = '''Iraq
+queen
+qatar
+quiz'''
+hidden = '''burqa
+faq'''
+solution = '''q(?!u)'''
+forbid = ["["]
+hints = ["A q, and then a peek that must fail.", "`q(?!u)`"]
+after = '''`q[^u]` said: a character that is not u. `q(?!u)` says: no u. This is the tool I promised you long ago.'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''A lookahead takes nothing. So after `(?=.*\d)` succeeds at the start of a line, where is the engine standing?'''
+[[lesson.step.options]]
+text = "After the digit it found"
+reply = "That would be taking. What did the highlight show, when you peeked at px?"
+[[lesson.step.options]]
+text = "Still at the start of the line"
+reply = "Yes. And so you can peek again, from the same spot, for something else. Several conditions on one text. That is an *and*, which regex never had."
+right = true
+
+[[lesson.step]]
+kind = "regex"
+say = '''Use it. Match the whole lines that have at least one digit *and* at least one capital letter, in any order, and are 6 characters or longer.'''
+text = '''Brain42
+brain42
+BrainCell
+4Cells
+A1'''
+hidden = '''zzzzzZ9
+Z9zzzzz
+999999'''
+solution = '''^(?=.*\d)(?=.*[A-Z]).{6,}$'''
+hints = ["Stand at the start and peek once for each condition.", '''`^(?=.*\d)` is the first. Add one for `[A-Z]`.''', "Then take the line itself: `.{6,}$`"]
+after = '''Two peeks and one bite. Without lookahead you would have to write out every possible order.'''
+
+[[lesson.step]]
+kind = "define"
+term = "Lookahead"
+formal = '''A zero width assertion. `(?=p)` succeeds if p matches starting at the current position, `(?!p)` if it does not. In both cases the position stays the same.'''
+plain = '''Peeking. The engine looks, comes back, and only then decides.'''
+show = '''\d+(?=px)   digits, if px follows
+q(?!u)      a q, unless u follows'''
+
+[[lesson]]
+id = "lookbehind"
+title = "Look behind you"
+question = "Can a pattern check what came before?"
+outro = "Everything so far was about what matches. One question remains, and it takes down real servers: what does it cost?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Match only the numbers that are prices, without the dollar sign.
+
+`(?<=...)` peeks to the left. Read the `<` as an arrow that points backwards.'''
+text = '''cost $40 for 3
+tip $5
+room 12'''
+hidden = '''was $1200'''
+solution = '''(?<=\$)\d+'''
+hints = ["`$` is a metacharacter. You mean a real one.", '''`(?<=\$)` and then the digits.''']
+after = '''A dollar, checked and left alone. Did you escape it at once, or did it bite you?'''
+[[lesson.step.traps]]
+when = '''(?<=$)\d+'''
+reply = '''Bare `$` means the end of the line. No digit has ever come after that. How do you ask for a real dollar?'''
+[[lesson.step.traps]]
+when = '''\$\d+'''
+reply = '''The right ones, but the sign came along. Turn it into a peek.'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''And `(?<!...)`: only if this is *not* before me.
+
+Match the numbers that are not prices. Whole numbers only, watch out.'''
+text = '''cost $40 for 3
+room 12
+paid $123'''
+hidden = '''7 of $7'''
+solution = '''(?<![\$\d])\d+'''
+hints = ['''Try `(?<!\$)\d+` and look at what happens to $40.''', "The 0 in $40 has a 4 before it, and 4 is not a dollar. What else must not stand before you?", '''A `\b` before the peek works too, and so does a class with both.''']
+after = '''The classic trap: refuse the 4, and the engine just moves right and starts at the 0. It is that stubborn walk from the first lesson.'''
+[[lesson.step.traps]]
+when = '''(?<!\$)\d+'''
+reply = '''You refused `40`, so the engine took one step to the right and found `0`. What stands before that 0? Should that be allowed?'''
+
+[[lesson.step]]
+kind = "replace"
+say = '''Peeking on both sides matches a place with no characters in it at all. And you can replace a place.
+
+Put a comma into each number, before the last three digits.'''
+text = '''cells 86000
+lost 1200
+left 7'''
+hidden = '''year 99999'''
+solution = '''s/(?<=\d)(?=\d{3}$)/,/'''
+hints = ["You want a spot: a digit behind it, and exactly three digits up to the end in front.", '''Behind: `(?<=\d)`. In front: `(?=\d{3}$)`. Between them, nothing.''', "The replacement is just a comma. Groups would also work."]
+after = '''You replaced nothing with something. Regex is about positions as much as characters.'''
+
+[[lesson.step]]
+kind = "define"
+term = "Lookbehind"
+formal = '''A zero width assertion on the text that ends at the current position: `(?<=p)` requires p, `(?<!p)` forbids it. Many engines demand that p has a fixed or bounded length.'''
+plain = '''Peeking over your shoulder. Together with lookahead you can describe the surroundings of a match without touching them.'''
+show = '''(?<=\$)\d+    digits after a dollar
+(?<!\$)\b\d+  numbers without one'''
+
+[[lesson]]
+id = "cost"
+title = "The pattern that killed the server"
+question = "Can a correct pattern be too slow to use?"
+outro = "You know the tools, and what they cost. One real mess is left, then you are out."
+
+[[lesson.step]]
+kind = "ask"
+say = '''Walk with me. The pattern is `a+b`, the text is `aaac`. The `+` takes all three a, and then wants a b, but finds c. What happens next?'''
+[[lesson.step.options]]
+text = "The match fails at once"
+reply = "How would it know? Maybe with fewer a it would work. It has no overview, only choices that it made. What can it do with a choice?"
+[[lesson.step.options]]
+text = "It gives back one a, and tries for b again"
+reply = "Right. It returns to its last choice and picks differently. Then again. That is backtracking, and it is where `<.+>` got its closing bracket from."
+right = true
+
+[[lesson.step]]
+kind = "predict"
+say = '''Now nest the plus: `(a+)+b`. On text without a b, the engine has to try every way of cutting the a into groups.
+
+For `aa` there are 2 ways: `aa` and `a a`. For `aaa` there are 4. How many ways for `aaaa`?'''
+show = '''aa      aa | a a
+aaa     aaa | aa a | a aa | a a a
+aaaa    ?'''
+answers = ["8", "eight"]
+after = '''Eight. It doubles with each letter. Between every two letters there is a choice: cut or do not cut.'''
+hints = ["Between neighbours you either cut or you do not.", "2, then 4, then..."]
+[[lesson.step.traps]]
+when = "6"
+reply = "Adding two each time? Write them all out. Every old way can be extended in two manners: join the new letter, or start a new group."
+
+[[lesson.step]]
+kind = "ask"
+say = '''So with 31 letters, a naive backtracking engine has about how many ways to try before it can say no?'''
+[[lesson.step.options]]
+text = "Around a thousand"
+reply = "That is about 11 letters. Doubling is worse than it feels. What is 2 multiplied by itself 30 times?"
+[[lesson.step.options]]
+text = "Around a million"
+reply = "That is about 21 letters. Add ten more doublings."
+[[lesson.step.options]]
+text = "Around a billion"
+reply = "Yes. Thirty odd letters from a stranger, and a processor is gone. In 2019 one pattern with too many stars took down a large part of the web for half an hour."
+right = true
+
+[[lesson.step]]
+kind = "regex"
+say = '''The cure is to leave only *one* way to match. Here `(\w+\s*)+` would be a bomb, because a word can be cut anywhere.
+
+Match lines of words separated by single spaces, so that every text can be read in only one way.'''
+text = '''one two three
+solo
+two  gaps
+end with!'''
+hidden = '''a b c d
+ lead'''
+solution = '''^\w+( \w+)*$'''
+forbid = [''')+''', '''\s*''']
+hints = ["First one word. Then, any number of times: a space and a word.", '''`^\w+` and then `( \w+)*` and the end.''']
+after = '''Every space is now required before another word can start, so there is exactly one way to cut the text. One way means nothing to go back to. No bomb.'''
+
+[[lesson.step]]
+kind = "define"
+term = "Catastrophic backtracking"
+formal = '''Exponential (or high polynomial) running time in a backtracking engine, caused by a pattern that can match the same text in many ways and then fails. It is the basis of a denial of service known as ReDoS.'''
+plain = '''A repeat inside a repeat, where both can take the same characters. Cures: make the parts unable to overlap, use an atomic group `(?>...)` or `a++` where offered, or use an engine that never backtracks.'''
+show = '''(a+)+b     bomb
+(\w+\s?)*  bomb
+a+b        fine'''
+
+[[lesson]]
+id = "exam"
+title = "Emergency room"
+question = "Can you read a real mess?"
+outro = '''You can describe almost any text now. *Almost*. Try to write a pattern for balanced brackets, like `(()())`, any depth. Take your time.
+
+You will not manage it. Nobody can. The next world shows why.'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''No new tools now. Only you.
+
+The access log: match the status codes of failed requests, 400 to 599. Only the code.'''
+text = '''GET /home 200 512
+GET /404 200 90
+POST /login 401 12
+GET /brain 500 0
+GET /img 304 450'''
+hidden = '''GET /a 503 503
+GET /b 200 404'''
+solution = '''(?<= )[45]\d{2}(?= \d+$)'''
+hints = ["What tells the code apart from a path or a size? Its position.", "It is followed by a space, some digits, and the end of the line.", '''A peek: `(?= \d+$)`. And before the code there is a space.''']
+after = '''You used the *place* to tell equal numbers apart. That is what experts do: they look at the surroundings.'''
+[[lesson.step.traps]]
+when = '''[45]\d\d'''
+reply = '''A path may be called 404, and a file may be 450 bytes. What is special about where the code stands?'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''A number from 0 to 255, as the whole line. Regex does not know arithmetic. It only knows shapes. So cut the range into shapes.'''
+text = '''0
+9
+42
+199
+255
+256
+300
+1000'''
+hidden = '''249
+250
+260
+100
+007'''
+solution = '''^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$'''
+hints = ["What do 250 to 255 look like? And 200 to 249? And 100 to 199?", '''`25[0-5]`, then `2[0-4]\d`, then `1\d\d`. What is left?''', '''0 to 99, with no zero in front: `[1-9]?\d`. Put all four in a group, between the nails.''']
+after = '''Four of these with dots between them, and you have an IP address. It is also a warning: when the question is about *value* and not *shape*, let ordinary code do it.'''
+[[lesson.step.traps]]
+when = '''^\d{1,3}$'''
+reply = '''That is every shape of up to three digits, and 300 is one of them. What do the numbers from 250 to 255 have in common?'''
+
+[[lesson.step]]
+kind = "replace"
+say = '''Hide the people. Keep the first letter of each address and the site, and replace the rest of the name with `***`.'''
+text = '''omar@example.com
+to: sara.ali@mail.org'''
+hidden = '''x@y.net and layla+news@site.io'''
+solution = '''s/\b(\w)[^@\s]*@/\1***@/g'''
+hints = ["The name: one character to keep, then anything up to the @.", "What can the rest of the name never contain? An @, and blanks.", '''`(\w)[^@\s]*@` becomes `\1***@`. More than one per line is possible.''']
+after = '''A capture, a ban list and a flag. A year from now, this is the kind you will really write.'''
+
+[[lesson.step]]
+kind = "regex"
+say = '''Last one. Match the names of variables written in camelCase: starts small, no underscores, at least one capital later.'''
+text = '''let brainCell = 1
+let brain_cell = 2
+let Brain = 3
+let x = getMoreCells()'''
+hidden = '''const a = isHTMLPage
+snake_caseMix'''
+solution = '''\b[a-z][a-z0-9]*[A-Z][a-zA-Z0-9]*\b'''
+hints = ["Small letters first, then one capital that must be there, then whatever is left.", "`\\w` includes the underscore. Is that what you want?", '''`\b[a-z][a-z0-9]*[A-Z][a-zA-Z0-9]*\b`''']
+after = '''You are discharged. Your brain will never be the same, and that was the point.'''

@@ -1,0 +1,376 @@
+id = "befunge"
+name = "Befunge"
+tagline = "code that walks in two dimensions"
+about = "Chris Pressey made it in 1993, to be as hard to compile as possible. The program is a map, and the computer is somebody who walks on it."
+
+[[lesson]]
+id = "walk"
+title = "Turn left at the arrow"
+question = "What if code had a direction?"
+outro = "You can steer. But you carried only one number at a time. Look closer at what you carry."
+
+[[lesson.step]]
+kind = "predict"
+say = '''The walker starts in the top left corner and goes to the right. An arrow turns it. A digit is picked up, `.` drops the top number and prints it, and `@` ends the walk.
+
+What does this print?'''
+show = '''>5v
+@.<'''
+answers = ["5"]
+after = '''Right, pick up the 5, down, left, print, end. The program is a path. The same text on one line would mean something else.'''
+hints = ["Trace it with your finger: right, down at the v, left at the <."]
+[lesson.step.demo]
+lang = "befunge"
+program = '''>5v
+@.<'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''What happens to the walker at the edge of the map?'''
+show = '''<@.7'''
+[[lesson.step.options]]
+text = "It falls off and the program breaks"
+reply = "Then this program would do nothing, since it walks left at once. The map has no edge, like in some old arcade games. So where does it come back?"
+[[lesson.step.options]]
+text = "It comes back on the opposite side"
+reply = "Yes. The map is a doughnut. Out on the left, in on the right: 7, print, end."
+right = true
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''Fix the road. The 9 should be picked up and printed, but the walker misses it. Put the right arrows into the map. You may only change the first line.'''
+starter = '''>
+  9
+  .
+  @'''
+solution = '''> v
+  9
+  .
+  @'''
+hints = ["It walks along the first line. Above which column is the 9?", "Two steps to the right, then down: `> v`"]
+after = '''You laid a road. The code did not change, only the way through it.'''
+[[lesson.step.tests]]
+out = "9"
+
+[[lesson.step]]
+kind = "define"
+term = "Instruction pointer"
+formal = '''The register that holds the position of the next instruction. In most machines it is a number that grows by itself. In Befunge it is a position and a direction on a torus.'''
+plain = '''The walker. Every computer has one, and usually it only goes forward, or jumps. Here you can see it.'''
+show = '''>  right     <  left
+^  up        v  down
+#  jump over the next square'''
+
+[[lesson]]
+id = "stack"
+title = "The pile"
+question = "Where do numbers go, when there are no boxes?"
+outro = "You can calculate. But the path is still fixed. Who decides at the crossing?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''Numbers land on a pile. You can only touch the top. `+` takes the two on top and puts back their sum.
+
+What does this print?'''
+show = '''34+2*.@'''
+answers = ["14"]
+after = '''3, 4, plus makes 7, 2, times makes 14. The operator comes *after* its numbers, and there are no brackets, because none are needed.'''
+hints = ["3 and 4 are on the pile. `+` leaves one number. Which?", "Then 2 lands on top, and `*` takes both."]
+[[lesson.step.traps]]
+when = "11"
+reply = "You used the school rule: times before plus. But the walker does things in the order it meets them. What does it meet first?"
+[lesson.step.demo]
+lang = "befunge"
+program = "34+2*.@"
+
+[[lesson.step]]
+kind = "predict"
+say = '''Order matters for some of them. `-` takes the top away from the one *below* it. What does this print?'''
+show = '''92-.@'''
+answers = ["7"]
+after = '''Nine, minus two. Read the numbers from left to right, then the operator.'''
+hints = ["2 is on top. 9 is below."]
+[lesson.step.demo]
+lang = "befunge"
+program = "92-.@"
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''Digits only go up to 9. Print 100, on one line, with no more than 10 symbols.'''
+solution = '''55+55+*.@'''
+limit = 10
+hints = ["100 is 10 times 10. How do you make a 10?", "5 5 + makes 10. Twice, then multiply. Or `:` copies the top."]
+after = '''It is the same trick as in brainfuck: big numbers grow out of small ones.'''
+[[lesson.step.tests]]
+out = "100"
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''`:` puts a copy of the top onto the pile. `\` swaps the top two. `$` throws the top away. `&` reads a number from the input.
+
+Read a number and print its square. Use `&` only once.'''
+forbid = ["&&"]
+solution = '''&:*.@'''
+hints = ["A square is a number times itself. You have it once. How do you get it twice?"]
+after = '''Copying took one symbol. Remember what it cost you in brainfuck.'''
+[[lesson.step.tests]]
+in = "7"
+out = "49"
+[[lesson.step.tests]]
+in = "12"
+out = "144"
+
+[[lesson.step]]
+kind = "define"
+term = "Stack"
+formal = '''A data structure with two operations, push and pop, where the item pushed last is popped first. Short: LIFO.'''
+plain = '''A pile of plates. You use one all day: every function that calls another puts itself on a pile, and waits. Here an empty pile gives 0.'''
+show = '''3        push 3
+3 4      push 4
+7        +'''
+
+[[lesson.step]]
+kind = "define"
+term = "Postfix notation"
+formal = '''A notation where the operator follows its operands. It needs no brackets and no precedence. Also called reverse Polish notation.'''
+plain = '''First the things, then what to do with them. `(3 + 4) * 2` becomes `3 4 + 2 *`.'''
+show = '''(1 + 2) * (3 + 4)
+1 2 + 3 4 + *'''
+
+[[lesson]]
+id = "branch"
+title = "At the crossing"
+question = "How does a walker decide?"
+outro = "A road with a crossing that leads back to itself. You know what that is."
+
+[[lesson.step]]
+kind = "predict"
+say = '''`_` is a crossing. It takes the top number: if it is zero, go right, otherwise go left.
+
+What does this print? Remember that the map has no edge.'''
+show = '''5v
+ _1.@.2'''
+answers = ["2"]
+after = '''Five is not zero, so left. Off the edge, back in on the right, and it finds the 2. One line holds both answers, one for each direction.'''
+hints = ["Is 5 zero? Then which way?", "Going left from the crossing, it leaves the map. Where does it come in again?"]
+[[lesson.step.traps]]
+when = "1"
+reply = "That lies on the right, where a zero would go. What was on the pile?"
+[lesson.step.demo]
+lang = "befunge"
+program = '''5v
+ _1.@.2'''
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''Now yours. Read a number with `&`. If it is zero, print 0. For everything else, print 1.'''
+starter = '''&v
+ _'''
+solution = '''&v
+ _0.@.1'''
+hints = ["What should the walker find on the right of the crossing? That is the road for zero.", "The road to the left comes in from the far right end, and is walked backwards.", "It can be the same shape as the map you just read."]
+after = '''Any number in the world, squeezed into 0 or 1. Many languages do this in secret whenever you write `if n`.'''
+[[lesson.step.tests]]
+in = "0"
+out = "0"
+[[lesson.step.tests]]
+in = "5"
+out = "1"
+[[lesson.step.tests]]
+in = "255"
+out = "1"
+
+[[lesson.step]]
+kind = "predict"
+say = '''A small helper before the hard one. The backtick compares: it asks if the lower number is greater than the top one, and leaves 1 for yes, or 0 for no.
+
+What does this print?'''
+show = '''73`.@'''
+answers = ["1"]
+after = '''Seven is greater than three, so 1. Read it like the minus: first number, second number, then the question.'''
+hints = ["7 is below, 3 is on top. Is 7 greater than 3?"]
+[lesson.step.demo]
+lang = "befunge"
+program = '''73`.@'''
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''Put it all together. Read a number. If it is greater than 5, print it. Otherwise print 5.
+
+Comparing uses up the number. So what must you do before you compare?'''
+starter = '''&'''
+solution = '''&:5`v
+    _$5.@.'''
+hints = ["Copy it with `:` first, then compare the copy with 5.", "At the crossing the original still lies on the pile. The road to the left only has to print it.", "The road to the right does not need it: `$` throws it away, then `5.@`"]
+after = '''Copy, ask, choose. In brainfuck a decision cost you two boxes and three loops. The tool changed, and the thought stayed the same.'''
+[[lesson.step.tests]]
+in = "9"
+out = "9"
+[[lesson.step.tests]]
+in = "2"
+out = "5"
+[[lesson.step.tests]]
+in = "5"
+out = "5"
+[[lesson.step.tests]]
+in = "120"
+out = "120"
+
+[[lesson.step]]
+kind = "define"
+term = "Conditional branch"
+formal = '''An instruction that picks the next instruction depending on a value. Together with memory that can grow without limit, it is what a machine needs to be universal.'''
+plain = '''The fork in the road. Every `if` and every loop in every language ends up as this.'''
+show = '''_   zero goes right, anything else left
+|   zero goes down, anything else up'''
+
+[[lesson]]
+id = "circle"
+title = "Walking in circles"
+question = "What does a loop look like from above?"
+outro = "Your code is a map, and your data is on a pile. What if the code could reach for the map?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''A circle on the map. The pile starts with 3, and each round prints a copy and takes one away. At the crossing `_`, a zero goes right, to the end.
+
+What does it print? Put spaces between the numbers.'''
+show = '''3>:.1-:v
+ ^     _@'''
+answers = ["3 2 1"]
+after = '''Three, two, one. The loop is a road that leads back to its own beginning. In the machine world it was an arrow to the same state. In brainfuck it was `]`. It was always this.'''
+hints = ["Follow one round: copy, print, take one, copy, down, crossing.", "When does the crossing send it to the `@`?"]
+[[lesson.step.traps]]
+when = "3 2 1 0"
+reply = "Is the 0 printed before the crossing asks, or does it leave first?"
+[lesson.step.demo]
+lang = "befunge"
+program = '''3>:.1-:v
+ ^     _@'''
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''Read a number n and count down to 1, with your own circle. For 4, print `4 3 2 1`.'''
+starter = '''&'''
+solution = '''&>:.1-:v
+ ^     _@'''
+hints = ["The one you just read is nearly right. What replaces the 3?"]
+after = '''Good programmers steal well. You changed one square, and knew which.'''
+[[lesson.step.tests]]
+in = "4"
+out = "4 3 2 1"
+[[lesson.step.tests]]
+in = "1"
+out = "1"
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''Text now. With `"` the walker enters text mode: every square is put on the pile as a character, until the next `"`. And `,` prints the top as a character.
+
+Print `yes`. Remember what a pile does to the order.'''
+solution = '''"sey",,,@'''
+hints = ["What lies on top after you push y, e, s?", "The last one in comes out first. So write it backwards."]
+after = '''Backwards, because a pile returns things in reverse. In brainfuck you built a whole tape walk to reverse a text. Here it happens on its own, wanted or not.'''
+[[lesson.step.traps]]
+when = '''"yes",,,@'''
+reply = '''You said `sey`. What does a pile do to the order of things?'''
+[[lesson.step.tests]]
+out = "yes"
+
+[[lesson.step]]
+kind = "predict"
+say = '''One more sign. `#` jumps over the next square. What does this print?'''
+show = '''1#2.@'''
+answers = ["1"]
+after = '''The 2 was jumped. Now think: if somebody walks over the same squares from the *other* side, a different square gets jumped. One line, two meanings.'''
+hints = ["The 2 is never picked up."]
+[[lesson.step.traps]]
+when = "2"
+reply = "Which square comes right after the `#`? What happens to it?"
+[lesson.step.demo]
+lang = "befunge"
+program = '''1#2.@'''
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''Put it together: a text and a circle. Print `regex` with only *one* comma in your program.
+
+A 0 at the bottom of the pile can be your guard. You remember guards.'''
+forbid = [",,"]
+solution = '''0"xeger">:#,_@'''
+hints = ["Push 0 first, then the text backwards.", "Each round: copy the top, ask if it is zero, print if it is not.", '''The famous line is `>:#,_@`. Walk through it: to the right it jumps over the comma, coming back it hits it.''']
+after = '''`>:#,_@` prints any text. To the right the comma is jumped, to the left it is stepped on. One line, used in both directions. That could not exist in any other kind of language.'''
+[[lesson.step.tests]]
+out = "regex"
+
+[[lesson.step]]
+kind = "define"
+term = "Control flow graph"
+formal = '''A directed graph whose nodes are blocks of instructions without branches, and whose edges are the possible jumps between them. Loops are cycles in it.'''
+plain = '''Compilers turn your code into a map like this before they improve it. In Befunge you draw the map yourself.'''
+show = '''3 > print > less > zero?  > end
+  ^                  |
+  +-------- no ------+'''
+
+[[lesson]]
+id = "self"
+title = "The map is not safe"
+question = "What if a program could rewrite itself?"
+outro = '''Code is data, and data is code. You have seen it with your own eyes.
+
+There is one world left. It takes away the tape, the pile, the map, the names, and the numbers. What remains?'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''`g` gets the character at a position of the map, and `p` puts one there. The map is the program. So what can a Befunge program do, that yours could not until now?'''
+[[lesson.step.options]]
+text = "Change its own instructions while it runs"
+reply = "Yes. There is no wall between the program and its memory. That is how real computers are built as well, and also how they get hacked."
+right = true
+[[lesson.step.options]]
+text = "Open files"
+reply = "There are no files here, only the map. But what *is* on that map?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''`p` takes three things from the pile: row on top, column below it, and below that the value. The square at column 6, row 0, holds a 1.
+
+What does this print? The character `9` is number 57.'''
+show = '''"9"60p1.@'''
+answers = ["9"]
+after = '''The walker rewrote the square in front of it, and then stepped on it. The 1 that you see in the source was never run.'''
+hints = ["Count the squares from 0. Which one is column 6?", "It holds a 1 now. After `p` it holds the character 9."]
+[[lesson.step.traps]]
+when = "1"
+reply = "That is what is written there *now*. But the walker carries a 9, and drops it somewhere before it arrives. Where is column 6?"
+[lesson.step.demo]
+lang = "befunge"
+program = '''"9"60p1.@'''
+
+[[lesson.step]]
+kind = "code"
+lang = "befunge"
+say = '''A program that reads itself. Print the first character of your own source, whatever it is, by *looking it up* on the map with `g`.
+
+Your program has to start with `0`.'''
+solution = '''00g,@'''
+hints = ["`g` takes the column and then the row. Where is the first square?", "Column 0, row 0."]
+after = '''The first 0 was an instruction, and at the same moment the answer. Programs that print all of themselves are called quines, and every complete language has one.'''
+[[lesson.step.tests]]
+out = "0"
+
+[[lesson.step]]
+kind = "define"
+term = "Self modifying code"
+formal = '''Code that alters its own instructions during execution. It is possible whenever instructions and data share one memory, as in the von Neumann architecture.'''
+plain = '''The program is only data that somebody walks on. This is what makes compilers possible, and viruses.'''
+show = '''g   column row      get
+p   value column row    put'''

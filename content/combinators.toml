@@ -1,0 +1,292 @@
+id = "combinators"
+name = "Combinators"
+tagline = "nothing but brackets and three letters"
+about = "Moses Schönfinkel asked in 1920 how much of mathematics can be thrown away. Variables, numbers, names, memory, steps. Three letters were left, and one of them turned out to be a luxury."
+
+[[lesson]]
+id = "apply"
+title = "Give it something"
+question = "What is left, when you throw away everything?"
+outro = "One letter gives back, one letter forgets. Neither can do any work. The third one can."
+
+[[lesson.step]]
+kind = "ask"
+say = '''No tape. No pile. No map. Only one thing can happen here: something is *given* to something else, by writing them side by side.
+
+`I` is the simplest. `I x` becomes `x`. What does `I` do?'''
+[[lesson.step.options]]
+text = "It gives back what it was given"
+reply = "Yes. It is called identity. It seems useless, just like zero once did."
+right = true
+[[lesson.step.options]]
+text = "It deletes its input"
+reply = "Look at what is left: `x`. What was given? `x`. So what was deleted?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''`K` takes two things, and keeps the first: `K x y` becomes `x`.
+
+What is left of this?'''
+show = '''K a b'''
+answers = ["a"]
+after = '''The b is gone without a trace. K forgets.'''
+hints = ["It keeps the first."]
+[lesson.step.demo]
+lang = "ski"
+program = "K a b"
+
+[[lesson.step]]
+kind = "predict"
+say = '''Reading goes from the left: `f a b` means that f gets a, and the *result* gets b. What is left here?'''
+show = '''K I a b'''
+answers = ["b"]
+after = '''K took I and a, and kept the I. Then the I got b. So `K I` is a thing that takes two and keeps the *second*. You did not ask for it, you found it.'''
+hints = ["K takes the first two things after it. Which two?", "K I a becomes I. What remains to be done?"]
+[[lesson.step.traps]]
+when = "a"
+reply = "K keeps the *first* thing it is given. Is that `a`? What stands directly after the K?"
+[[lesson.step.traps]]
+when = "I"
+reply = "That is what K left behind. But there is still a b waiting. Who gets it?"
+[lesson.step.demo]
+lang = "ski"
+program = "K I a b"
+
+[[lesson.step]]
+kind = "code"
+lang = "ski"
+say = '''Your turn. Your answer will be given `x y z`, so it stands in front like this: `answer x y z`. Only `y` may be left.
+
+You have K, I and brackets.'''
+forbid = ["S"]
+solution = '''K K'''
+hints = ["x has to go first. Who throws away the second thing it gets?", "`K something x` becomes `something`. And then it stands in front of `y z`. What should it be?"]
+after = '''`K K x` became K, and the K kept y and dropped z. You did not write steps. You arranged things so that the right one survives.'''
+[[lesson.step.tests]]
+in = "x y z"
+out = "y"
+
+[[lesson.step]]
+kind = "code"
+lang = "ski"
+say = '''The same game, but only `z` may be left.'''
+forbid = ["S"]
+solution = '''K (K I)'''
+hints = ["After x is gone, something must take `y z` and keep the second. You know it.", "`K I` keeps the second of two. Now drop x before that."]
+after = '''K and I can drop anything. But look: what comes out is never bigger than what went in. They can only throw away. They can never *build*.'''
+[[lesson.step.tests]]
+in = "x y z"
+out = "z"
+
+[[lesson.step]]
+kind = "define"
+term = "Combinator"
+formal = '''A function with no free variables, defined only by application of its arguments. `I x = x` and `K x y = x`.'''
+plain = '''A small machine that only rearranges what it is given. It never mentions anything from the outside.'''
+show = '''I x      x
+K x y    x'''
+
+[[lesson.step]]
+kind = "define"
+term = "Currying"
+formal = '''Treating a function of several arguments as a chain of functions that take one each: f(x, y) becomes (f x) y.'''
+plain = '''You give things one at a time. `K a` is already a complete thing: a machine that says a, whatever you give it. Haskell Curry gave it his name, though Schönfinkel had it first.'''
+show = '''K a b    means    (K a) b'''
+
+[[lesson]]
+id = "share"
+title = "The one that works"
+question = "What must a letter do, that K and I cannot?"
+outro = "S and K. You just made I from them, so it was never needed. Now let us build thoughts."
+
+[[lesson.step]]
+kind = "ask"
+say = '''K throws things away, I leaves them alone. If you want to build everything, which ability is missing?'''
+[[lesson.step.options]]
+text = "To use something twice"
+reply = "Yes. `S x y z` becomes `x z (y z)`. The z is handed to both sides. S *copies*, and it also makes brackets."
+right = true
+[[lesson.step.options]]
+text = "To add numbers"
+reply = "There are no numbers here at all. Think more simply: with K and I, can the amount of stuff ever grow?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''`S x y z` becomes `x z (y z)`. Do it once by hand, and nothing more: what does `S a b c` become?'''
+show = '''S x y z    becomes    x z (y z)'''
+answers = ["a c (b c)", "a c(b c)", "ac(bc)"]
+after = '''Both a and b got their own c. Then a c gets what b made of it.'''
+hints = ["Put a for x, b for y, and c for z."]
+[lesson.step.demo]
+lang = "ski"
+program = "S a b c"
+
+[[lesson.step]]
+kind = "predict"
+say = '''And now, slowly: what is left of `S K K x`?'''
+show = '''S K K x'''
+answers = ["x"]
+after = '''First `K x (K x)`, and then K keeps the first: x. So `S K K` gives back whatever it gets. It *is* I. One letter fewer in the universe.'''
+hints = ["S with K, K and x: write out `x z (y z)`.", "You get `K x (K x)`. What does K do with two things?"]
+[lesson.step.demo]
+lang = "ski"
+program = "S K K x"
+
+[[lesson.step]]
+kind = "code"
+lang = "ski"
+say = '''Build something that takes one thing and gives it to itself: from `x`, make `x x`.
+
+Which letter copies?'''
+solution = '''S I I'''
+hints = ["S x y z gives x z (y z). You want z z. What should x and y be?", "They should leave z just as it is. Who does that?"]
+after = '''`S I I x` becomes `I x (I x)`, and that is `x x`. Harmless? Wait.'''
+[[lesson.step.tests]]
+in = "x"
+out = "x x"
+
+[[lesson.step]]
+kind = "define"
+term = "SKI calculus"
+formal = '''A system of terms built from S, K and I by application, with the reductions `I x → x`, `K x y → x` and `S x y z → x z (y z)`. It is Turing complete, and I can be written as S K K.'''
+plain = '''A complete programming language with three words. S copies, K deletes, I waits.'''
+show = '''S x y z    x z (y z)
+K x y      x
+I x        x'''
+
+[[lesson]]
+id = "truth"
+title = "True and false"
+question = "Can you build a decision out of nothing?"
+outro = "You made logic. What about a loop? There is nothing here that could repeat. Is there?"
+
+[[lesson.step]]
+kind = "ask"
+say = '''What *is* true? Not in philosophy, in a program. What do you do with a truth value?'''
+[[lesson.step.options]]
+text = "You use it to choose between two things"
+reply = "Yes. If true, this one, otherwise that one. So let a truth value *be* the choice: true takes two things and keeps the first. You know somebody who does that."
+right = true
+[[lesson.step.options]]
+text = "It is the number 1"
+reply = "Some languages store it like that. But what do you *do* with it afterwards? When is a condition ever useful?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''So true is `K`: it keeps the first of two. Then false has to keep the second. You found it by accident in the first lesson. What was it?'''
+answers = ["K I", "(K I)", "KI"]
+after = '''K is true, `K I` is false. An `if` is no longer needed: write the condition, then both choices, and it picks by itself.'''
+hints = ["It was the thing that turned `a b` into `b`.", "Two letters. K is the first."]
+
+[[lesson.step]]
+kind = "code"
+lang = "ski"
+say = '''Build a swap: it gets `x y` and must make `y x`.
+
+You will need it for *not*, because not is a choice with its sides swapped. This is a hard one. Think about S first.'''
+solution = '''S (K (S I)) K'''
+hints = ["After x comes in, you need something that takes y and makes `y x`. That is `S I (K x)`. Check it by hand.", "Now something that takes x and makes `S I (K x)`. That has the shape of S again: one part ignores x and gives `S I`, the other gives `K x`.", "`S (K (S I)) K`"]
+after = '''Did you see the method? Push the unknown out to the right, one S at a time. That method always works, and that is why no variables are ever needed.'''
+[[lesson.step.tests]]
+in = "x y"
+out = "y x"
+
+[[lesson.step]]
+kind = "code"
+lang = "ski"
+say = '''Now `not`. It gets a truth value and gives back the other one. To check it, I add two things, `a` and `b`, to choose from.
+
+So `answer K a b` must leave b, and `answer (K I) a b` must leave a.
+
+What does a truth value do, if you give it false and then true?'''
+solution = '''S (S I (K (K I))) (K K)'''
+hints = ["Give the value two choices: false first, true second. K picks the first, which is false. Right!", "So you want: x becomes `x (K I) K`.", "`S (S I (K (K I))) (K K)`. Work it out by hand with x to see it."]
+after = '''Not, made of brackets. And and or are shorter still: `x y x` and `x x y`.'''
+[[lesson.step.tests]]
+in = "K a b"
+out = "b"
+[[lesson.step.tests]]
+in = "(K I) a b"
+out = "a"
+
+[[lesson.step]]
+kind = "define"
+term = "Church encoding"
+formal = '''The representation of data as functions that act the way the data is used. True is λx.λy.x, false is λx.λy.y, and the number n is a function that applies f to x exactly n times.'''
+plain = '''Do not ask what a thing is, ask what it does. True is a chooser. The number three is: do it three times. You have been saying that since the bars.'''
+show = '''true     K        keeps the first
+false    K I      keeps the second'''
+
+[[lesson.step]]
+kind = "define"
+term = "Bracket abstraction"
+formal = '''An algorithm that removes a variable x from a term. x becomes I, a term M without x becomes K M, and an application M N becomes S applied to the abstractions of M and N.'''
+plain = '''The method that you used for swap. It turns any function with variables into S, K and I, without thinking. Some compilers for functional languages worked like this.'''
+show = '''[x] x      I
+[x] M      K M          no x in M
+[x] M N    S ([x] M) ([x] N)'''
+
+[[lesson]]
+id = "forever"
+title = "The last braincell"
+question = "Where does repetition come from?"
+outro = '''Look back. Text that finds text. Machines that stand. Rules that run until it is quiet. A finger on a tape. A walker on a map. And three letters.
+
+Six worlds, and it was the same thing every time: something small that changes, and a rule for what comes next. That is what computing is. You did not memorise it, you met it, again and again.
+
+The operation was a success. Nothing of the old brain is left.'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''You built `S I I`, which gives a thing to itself. Now the dangerous question. What happens when it is given *itself*?
+
+After it is reduced as far as `I (S I I) (I (S I I))` and then cleaned up, what stands there?'''
+show = '''S I I (S I I)'''
+answers = ["S I I (S I I)"]
+after = '''The very same thing. It runs forever and never grows. A loop, in a language with no loops, no memory, and no time. Repetition is not a feature. It appears as soon as something can be given to itself.'''
+hints = ["Every `I` just disappears.", "It is given to itself: write the thing, and then the thing again."]
+[lesson.step.demo]
+lang = "ski"
+program = "S I I (S I I)"
+loose = true
+
+[[lesson.step]]
+kind = "ask"
+say = '''Does `K a (S I I (S I I))` ever finish? The second part runs forever.'''
+[[lesson.step.options]]
+text = "No, it contains an endless loop"
+reply = "It contains one. But does anybody need its result? Which one is worked on first, the outside or the inside?"
+[[lesson.step.options]]
+text = "Yes, if you begin on the outside"
+reply = "Yes. K throws the monster away before it wakes up. Begin with the inside, and you are lost. The order of evaluation can decide between an answer and none. Haskell is built on this."
+right = true
+
+[[lesson.step]]
+kind = "code"
+lang = "ski"
+say = '''The final operation. Build the number two: it gets `f x` and must make `f (f x)`. A number is how often you do something.
+
+You know the method. Push the unknown outwards.'''
+solution = '''S (S (K S) K) I'''
+hints = ["Doing one thing after the other: `S (K S) K` gets f, g and x, and makes `f (g x)`.", "You want g to be f as well. Who hands the same thing to two sides?", "S with that one, and with I: `S (S (K S) K) I`"]
+after = '''Two. From nothing, only by giving and copying. In the regex world you would have written `{2}`.'''
+[[lesson.step.tests]]
+in = "f x"
+out = "f (f x)"
+
+[[lesson.step]]
+kind = "define"
+term = "Fixed point combinator"
+formal = '''A term Y with Y f = f (Y f) for each f. It allows recursion without names. In lambda calculus, Curry's version is λf.(λx.f (x x)) (λx.f (x x)).'''
+plain = '''`S I I (S I I)` with a job to do. It hands a function to itself, so that it can call itself without having a name. All recursion hides here.'''
+show = '''Y f    f (Y f)    f (f (Y f))    ...'''
+
+[[lesson.step]]
+kind = "define"
+term = "Church Turing thesis"
+formal = '''The claim that every function which can be computed by an effective procedure can be computed by a Turing machine. Lambda calculus, combinators and Markov algorithms all give the same class.'''
+plain = '''Everybody who tried to define computing found the same thing: with tapes, with letters, with find and replace. The six worlds have two exits, and you have been through both: regular, and everything.'''
+show = '''regular             regex, machines
+Turing complete     rewriting, brainfuck, befunge*, combinators
+
+* with a map of unlimited size'''

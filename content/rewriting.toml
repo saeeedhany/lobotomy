@@ -1,0 +1,370 @@
+id = "rewriting"
+name = "Rewriting"
+tagline = "compute by search and replace"
+about = "Take one tool, find and replace, and let it run until nothing changes. No variables, no loops, no numbers. Somehow that is enough to compute anything."
+
+[[lesson]]
+id = "rule"
+title = "Until nothing changes"
+question = "What happens if search and replace never stops at one pass?"
+outro = "One rule was easy. With two rules, somebody has to decide who goes first."
+
+[[lesson.step]]
+kind = "ask"
+say = '''You know `s/old/new/`. Here is the only change: after each replacement, we *start over from the beginning of the text*, and stop only when no rule fits.
+
+The rule is `aa -> a`. What will be left of `aaaa`?'''
+[[lesson.step.options]]
+text = "aa, it halves the text"
+reply = "And then? Is there still an `aa` in `aa`? Did we agree to stop?"
+[[lesson.step.options]]
+text = "a"
+reply = "Yes. It ran three times. You wrote a loop without writing a loop."
+right = true
+[[lesson.step.options]]
+text = "Nothing"
+reply = "What does the rule leave behind each time? Can that last one ever disappear?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''The rule is `ba -> ab`. The text is `bba`. Run it in your head until nothing fits. What is left?'''
+show = '''ba -> ab'''
+answers = ["abb"]
+after = '''bba, bab, abb. You just sorted a text. Nobody mentioned sorting. Each step fixed one small thing that was locally wrong, and in the end nothing was wrong.'''
+hints = ["Find the first `ba` and swap it. Then look again from the start.", "bba becomes bab. Is there still a ba?"]
+[[lesson.step.traps]]
+when = "bab"
+reply = "One step done. But look again: is there still a `ba` in it?"
+[lesson.step.demo]
+lang = "markov"
+program = "ba -> ab"
+input = "bba"
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''Write rules that sort texts made of a, b and c.
+
+One rule per line. What are all the ways in which two neighbours can be in the wrong order?'''
+solution = '''ba -> ab
+ca -> ac
+cb -> bc'''
+hints = ["Wrong neighbours: b before a. Which others?", "Three rules, one for each wrong pair."]
+after = '''It is bubble sort. You did not program the steps, only what *wrong* looks like.'''
+[[lesson.step.tests]]
+in = "cba"
+out = "abc"
+[[lesson.step.tests]]
+in = "bcaacb"
+out = "aabbcc"
+[[lesson.step.tests]]
+in = "abc"
+out = "abc"
+
+[[lesson.step]]
+kind = "define"
+term = "String rewriting system"
+formal = '''A set of rules u → v over strings. A rule applies to any string of the form x u y and turns it into x v y. A string to which no rule applies is a normal form.'''
+plain = '''Find and replace, repeated until it is quiet. The normal form is the answer.'''
+show = '''rule    ba -> ab
+bba     bab     abb     normal form'''
+
+[[lesson]]
+id = "impossible"
+title = "The impossible one"
+question = "Can we now do what regex never could?"
+outro = "You beat regex with one line. But what if your rules never become quiet?"
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''Here it is, the thing no regex can check: balanced brackets.
+
+Write rules so that a balanced text melts away *completely*, and a broken one leaves something behind. One rule is enough. It is short.
+
+What does the innermost pair of a balanced text always look like?'''
+solution = '''() -> '''
+hints = ["However deep it nests, somewhere there is an open bracket directly beside its closing one.", "Remove that pair, and what was around it becomes neighbours.", "`() -> ` with nothing after the arrow."]
+after = '''One rule. A whole world of machines failed at this, and find and replace does it, because the text itself is the memory. The machine had nowhere to write.'''
+[[lesson.step.tests]]
+in = "(()())"
+out = ""
+[[lesson.step.tests]]
+in = "((()))()"
+out = ""
+[[lesson.step.tests]]
+in = "(()"
+out = "("
+[[lesson.step.tests]]
+in = ")("
+out = ")("
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''Now three kinds at once. `([])` is fine and melts away. `([)]` is broken and must leave something.'''
+solution = '''() -> 
+[] -> 
+{} -> '''
+hints = ["You solved it for one kind. What changes for the others?"]
+after = '''Every editor that paints your brackets does this. It uses a stack, but the idea is yours now: neighbours that agree disappear.'''
+[[lesson.step.tests]]
+in = "([]{})"
+out = ""
+[[lesson.step.tests]]
+in = "([)]"
+out = "([)]"
+[[lesson.step.tests]]
+in = "{[()()]}"
+out = ""
+[[lesson.step.tests]]
+in = "{{}"
+out = "{"
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''The other impossible one: some a, followed by the same number of b. Make good texts melt away.'''
+solution = '''ab -> '''
+hints = ["Where do a and b meet? What if that pair disappears?"]
+after = '''The same idea in other clothes. Counting did not need numbers, only pairing things off, like couples leaving a dance floor.'''
+[[lesson.step.tests]]
+in = "aaabbb"
+out = ""
+[[lesson.step.tests]]
+in = "aab"
+out = "a"
+[[lesson.step.tests]]
+in = "abbb"
+out = "bb"
+
+[[lesson.step]]
+kind = "define"
+term = "Context free language"
+formal = '''A language produced by a grammar whose rules each replace a single nonterminal, no matter what surrounds it. Equal to what a finite automaton with a stack can accept. Every regular language is context free, but not the reverse.'''
+plain = '''The next bigger box after regular. It can nest. Balanced brackets, HTML and most programming languages live here, so do not parse them with a plain regex.'''
+show = '''B  becomes  (B)B
+B  becomes  nothing'''
+
+[[lesson]]
+id = "order"
+title = "Who goes first"
+question = "Two rules fit. Which one wins?"
+outro = "Order gave you control. But how do you stop on purpose, or do something only once?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''The agreement: read the rules from the top. The first rule that fits *anywhere* in the text is used, at its leftmost place. Then start again from the top rule.
+
+What is the result for `ab`?'''
+show = '''b -> x
+ab -> y'''
+answers = ["ax"]
+after = '''The first rule fits, so the second one never even gets asked. The *order* beat the position.'''
+hints = ["Does the top rule fit anywhere in `ab`?"]
+[[lesson.step.traps]]
+when = "y"
+reply = "The second rule fits too, and it starts further left. But who is asked first?"
+[lesson.step.demo]
+lang = "markov"
+program = '''b -> x
+ab -> y'''
+input = "ab"
+
+[[lesson.step]]
+kind = "ask"
+say = '''Which of these runs forever on the text `a`?'''
+[[lesson.step.options]]
+text = "a -> b"
+reply = "After one step there is no a left. What would it do then?"
+[[lesson.step.options]]
+text = "a -> ba"
+reply = "Yes. Each step leaves a new a behind, so there is always work. The text grows until your memory is gone."
+right = true
+[[lesson.step.options]]
+text = "aa -> a"
+reply = "The text gets shorter each time. Can that go on forever?"
+
+[[lesson.step]]
+kind = "ask"
+say = '''So here is a good question for life: how can you be *sure* that a set of rules always stops?'''
+[[lesson.step.options]]
+text = "Run it for a while and see"
+reply = "And if it has not stopped after an hour? Maybe it needs an hour and one second."
+[[lesson.step.options]]
+text = "Find something that shrinks on every step and cannot go below zero"
+reply = "Yes. Length, or the number of wrong pairs, as in your sort. You cannot walk down a finite staircase forever. This also proves that ordinary loops end."
+right = true
+[[lesson.step.options]]
+text = "Rules without a loop always stop"
+reply = "There is no loop anywhere in this language, and you just met one that runs forever. Where did its loop come from?"
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''Use the order. Addition: `||+|||` should become `|||||`.
+
+Then subtraction too: `|||||-||` becomes `|||`. The first number is always the bigger one.'''
+solution = '''|-| -> -
+- -> 
++ -> '''
+hints = ["What is the plus sign, really? Something that stands between the bars.", "For minus: one bar on the left and one on the right cancel each other.", "Only when no pair is left around the minus, remove the minus itself. So which rule comes first?"]
+after = '''In this notation, adding is just forgetting the plus sign. Notation decides what is hard.'''
+[[lesson.step.tests]]
+in = "||+|||"
+out = "|||||"
+[[lesson.step.tests]]
+in = "|||||-||"
+out = "|||"
+[[lesson.step.tests]]
+in = "||-||"
+out = ""
+
+[[lesson.step]]
+kind = "define"
+term = "Markov algorithm"
+formal = '''An ordered list of rewriting rules. At each step the first applicable rule is applied to the leftmost occurrence of its left side. It ends when no rule applies, or after a rule marked as final.'''
+plain = '''Find and replace with a strict order. Andrey Markov Junior described it in 1951. The famous chains belong to his father.'''
+show = '''a -> b    replace, go on
+a => b    replace, stop'''
+
+[[lesson]]
+id = "cursor"
+title = "A symbol that walks"
+question = "How do you do something exactly once?"
+outro = "You built a cursor out of nothing. You have all the parts. Now a real program."
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''Put a single `!` in front of any text. Sounds easy.
+
+A rule with nothing before the arrow fits at the very start of every text, always. The arrow `=>` makes a rule final: after it, everything stops.'''
+solution = '''=> !'''
+hints = ["What do you replace, to put something at the start? Nothing.", "With `->` it would fit again and again. Which arrow happens only once?"]
+after = '''Empty is everywhere, so the rule always fits, and only the final arrow keeps it from flooding you.'''
+[[lesson.step.traps]]
+when = "-> !"
+reply = "Look what happens. After the first `!`, does the empty rule still fit? Which arrow ends the whole thing?"
+[[lesson.step.tests]]
+in = "hey"
+out = "!hey"
+[[lesson.step.tests]]
+in = "a"
+out = "!a"
+
+[[lesson.step]]
+kind = "predict"
+say = '''Now watch closely. The star is not in the input. The last rule puts it there, when no other rule fits.
+
+What does this do to `ab`?'''
+show = '''*a -> a*
+*b -> b*
+* => !
+-> *'''
+answers = ["ab!"]
+after = '''A star appears at the front, walks through the letters one by one, reaches the end, and turns into `!`. It is a cursor. You made a moving head out of plain text.'''
+hints = ["Only the last rule fits at first. What does the text look like then?", "`*ab`, then `a*b`, then..."]
+[[lesson.step.traps]]
+when = "!ab"
+reply = "The rule for `*` alone sits third. Do the two rules above it fit first? What do they do to the star?"
+[lesson.step.demo]
+lang = "markov"
+program = '''*a -> a*
+*b -> b*
+* => !
+-> *'''
+input = "ab"
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''Your own walker. Texts have only a and b. Swap them: every a becomes b, and every b becomes a.
+
+Why does the simple pair `a -> b` and `b -> a` fail?'''
+solution = '''*a -> b*
+*b -> a*
+* => 
+-> *'''
+hints = ["The simple pair chases its own tail. You need to know which letters are done.", "Let a star walk. Everything on its left is finished.", "The same shape as before, but the letter changes while the star passes."]
+after = '''Left of the star is done, right of it is not. The star is the line between past and future. Remember it when you meet the pointer in the next world.'''
+[[lesson.step.tests]]
+in = "aab"
+out = "bba"
+[[lesson.step.tests]]
+in = "b"
+out = "a"
+[[lesson.step.tests]]
+in = "abab"
+out = "baba"
+
+[[lesson.step]]
+kind = "define"
+term = "Marker"
+formal = '''An auxiliary symbol outside the input alphabet that records the state and position of a computation inside the string itself.'''
+plain = '''A bookmark that lives in the text. With markers, a rewriting system can imitate the head of a Turing machine, and with that it can compute anything that can be computed.'''
+show = '''*ab     b*b     ba*     ba'''
+
+[[lesson]]
+id = "binary"
+title = "Numbers from nothing"
+question = "Can find and replace do real arithmetic?"
+outro = '''You computed with nothing but text. But notice how much *searching* it did, always starting over.
+
+What if you had a tape, a finger on it, and never had to search? That is the next world, and it has eight symbols.'''
+
+[[lesson.step]]
+kind = "predict"
+say = '''The task: turn binary into bars, so that `101` becomes `|||||`.
+
+Think about one bar in front of a digit. It is one position higher, so moved past a digit, a bar is worth how many bars?'''
+answers = ["2", "two"]
+after = '''Two. In decimal, moving one place to the left is worth ten times more. In binary it is worth twice as much.'''
+hints = ["In decimal, the 1 in `10` is worth ten units. And in binary?"]
+
+[[lesson.step]]
+kind = "ask"
+say = '''So what should the rule do when a bar meets a zero on its right, as in `|0`?'''
+[[lesson.step.options]]
+text = "|0 -> 0||"
+reply = "Yes. The bar steps over the zero, and becomes two on the other side. The value of the text stays the same."
+right = true
+[[lesson.step.options]]
+text = "|0 -> ||0"
+reply = "Now there are two bars, still in front of the zero. Does the rule fit again? Where will it end?"
+[[lesson.step.options]]
+text = "|0 -> |"
+reply = "The zero is gone, but `10` is 2 and not 1. What was the zero telling you?"
+
+[[lesson.step]]
+kind = "code"
+lang = "markov"
+say = '''Finish it. You need three rules: the bar that steps over a zero, what a `1` really is, and what to do with zeros that are of no more use.
+
+A `1` is a zero with something extra.'''
+solution = '''|0 -> 0||
+1 -> 0|
+0 -> '''
+hints = ["A 1 is a 0 with one bar after it: `1 -> 0|`", "When all bars are on the right, the zeros mean nothing. Remove them last.", "The order: step over, open up ones, clean up."]
+after = '''Three lines, and it understands place value. No numbers were harmed. Walk through it, because it is worth seeing.'''
+[[lesson.step.tests]]
+in = "1"
+out = "|"
+[[lesson.step.tests]]
+in = "10"
+out = "||"
+[[lesson.step.tests]]
+in = "101"
+out = "|||||"
+[[lesson.step.tests]]
+in = "1100"
+out = "||||||||||||"
+
+[[lesson.step]]
+kind = "define"
+term = "Turing complete"
+formal = '''Able to simulate every Turing machine, given unlimited time and memory. By the Church Turing thesis, this is everything that can be computed at all.'''
+plain = '''The ceiling. Python is there, and so is this find and replace. The price is that no program can tell, for every such system, if it will ever stop.'''
+show = '''finite automaton      no memory
+with a stack          can nest
+Turing complete       everything'''

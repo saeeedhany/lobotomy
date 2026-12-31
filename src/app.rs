@@ -1,0 +1,800 @@
+use crate::content::{self, Kind, Lang, Step, Track};
+use crate::editor::Editor;
+use crate::judge;
+use crate::lang::{self, Run};
+use crate::save::Save;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub const FULL: u8 = 10;
+pub const MENU: [&str; 5] = [
+    "Continue",
+    "The six worlds",
+    "Shock therapy",
+    "Codex",
+    "Free lab",
+];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Screen {
+    Title,
+    Map,
+    Lesson,
+    Done,
+    Blackout,
+    Codex,
+    Lab,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Voice {
+    Doctor,
+    You,
+    Right,
+    Wrong,
+    Hint,
+    Answer,
+}
+
+#[derive(Default)]
+pub struct Tape {
+    pub run: Option<Run>,
+    pub shot: usize,
+    pub playing: bool,
+    pub watch: bool,
+}
+
+impl Tape {
+    fn load(&mut self, run: Option<Run>, play: bool) {
+        let last = run.as_ref().map_or(0, |r| r.shots.len().saturating_sub(1));
+        self.shot = if play { 0 } else { last };
+        self.playing = play && last > 0;
+        self.watch = play && last > 0;
+        self.run = run;
+    }
+
+    fn last(&self) -> usize {
+        self.run
+            .as_ref()
+            .map_or(0, |r| r.shots.len().saturating_sub(1))
+    }
+
+    fn tick(&mut self, tick: u64) {
+        if !self.playing {
+            return;
+        }
+        let last = self.last();
+        let every = match last {
+            0..=20 => 10,
+            21..=60 => 4,
+            _ => 1,
+        };
+        if tick.is_multiple_of(every) {
+            self.shot = (self.shot + 1 + last / 300).min(last);
+            self.playing = self.shot < last;
+        }
+    }
+
+    fn key(&mut self, key: KeyCode) -> bool {
+        let last = self.last();
+        match key {
+            KeyCode::Left => self.shot = self.shot.saturating_sub(1),
+            KeyCode::Right => self.shot = (self.shot + 1).min(last),
+            KeyCode::Home => self.shot = 0,
+            KeyCode::End => self.shot = last,
+            KeyCode::Char(' ') => {
+                if self.shot == last {
+                    self.shot = 0;
+                }
+                self.playing = !self.playing;
+                return true;
+            }
+            _ => return false,
+        }
+        self.playing = false;
+        true
+    }
+
+    fn toggle(&mut self) {
+        if self.run.is_some() {
+            self.watch = !self.watch;
+            if self.watch && self.shot == self.last() {
+                self.shot = 0;
+            }
+            self.playing = false;
+        }
+    }
+}
+
+pub struct Play {
+    pub place: Option<(usize, usize)>,
+    pub steps: Vec<Step>,
+    pub at: usize,
+    pub cells: u8,
+    pub log: Vec<(Voice, String)>,
+    pub typed: usize,
+    pub editor: Editor,
+    pub choice: usize,
+    pub struck: Vec<bool>,
+    pub cases: Vec<Option<bool>>,
+    pub hints: usize,
+    pub solved: bool,
+    pub revealed: bool,
+    pub tape: Tape,
+    pub leaving: bool,
+    pub hurt: u8,
+}
+
+impl Play {
+    pub fn step(&self) -> &Step {
+        &self.steps[self.at]
+    }
+
+    pub fn many(step: &Step) -> bool {
+        step.kind == Kind::Code
+            && matches!(
+                step.lang,
+                Some(Lang::Machine | Lang::Markov | Lang::Befunge)
+            )
+    }
+
+    fn say(&mut self, voice: Voice, text: impl Into<String>) {
+        self.log.push((voice, text.into()));
+        self.typed = 0;
+    }
+
+    fn turn(&mut self, by: usize) {
+        let count = self.struck.len();
+        for _ in 0..count {
+            self.choice = (self.choice + by) % count;
+            if !self.struck[self.choice] {
+                break;
+            }
+        }
+    }
+
+    fn typing(&self) -> bool {
+        self.log
+            .last()
+            .is_some_and(|(_, text)| self.typed < text.chars().count())
+    }
+}
+
+pub struct Lab {
+    pub lang: Option<Lang>,
+    pub program: Editor,
+    pub input: Editor,
+    pub on_input: bool,
+    pub tape: Tape,
+}
+
+pub struct App {
+    pub tracks: Vec<Track>,
+    pub save: Save,
+    pub screen: Screen,
+    pub tick: u64,
+    pub menu: usize,
+    pub track: usize,
+    pub lesson: usize,
+    pub play: Option<Play>,
+    pub codex: usize,
+    pub lab: Lab,
+    pub notice: String,
+    pub skip: bool,
+    pub quit: bool,
+    pub last: (u8, usize),
+    seed: u64,
+}
+
+fn samples(lang: Option<Lang>) -> (&'static str, &'static str) {
+    match lang {
+        None => (
+            r"\b\w+@\w+\.\w+\b",
+            "write to omar@example.com\nor sara@site.org, not to me@home",
+        ),
+        Some(Lang::Machine) => (
+            "start even\naccept even\neven 0 even\neven 1 odd\nodd 0 odd\nodd 1 even",
+            "10110",
+        ),
+        Some(Lang::Markov) => ("|0 -> 0||\n1 -> 0|\n0 -> ", "1101"),
+        Some(Lang::Brainfuck) => (",[>++++[-<-------->]<.,]", "brain"),
+        Some(Lang::Befunge) => ("&>:.1-:v\n ^     _@", "5"),
+        Some(Lang::Ski) => ("S (K (S I)) K", "x y"),
+    }
+}
+
+impl App {
+    pub fn new(save: Save) -> Self {
+        let seed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(7, |t| t.as_nanos() as u64)
+            | 1;
+        let mut app = App {
+            tracks: content::load(),
+            save,
+            screen: Screen::Title,
+            tick: 0,
+            menu: 0,
+            track: 0,
+            lesson: 0,
+            play: None,
+            codex: 0,
+            lab: Lab {
+                lang: None,
+                program: Editor::default(),
+                input: Editor::default(),
+                on_input: false,
+                tape: Tape::default(),
+            },
+            notice: String::new(),
+            skip: false,
+            quit: false,
+            last: (0, 0),
+            seed,
+        };
+        app.set_lab(None);
+        app.go_to_next();
+        app
+    }
+
+    fn random(&mut self, below: usize) -> usize {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        (self.seed >> 8) as usize % below.max(1)
+    }
+
+    fn key_of(&self, track: usize, lesson: usize) -> String {
+        let track = &self.tracks[track];
+        format!("{}/{}", track.id, track.lessons[lesson].id)
+    }
+
+    pub fn best(&self, track: usize, lesson: usize) -> Option<u8> {
+        self.save.done.get(&self.key_of(track, lesson)).copied()
+    }
+
+    pub fn open(&self, track: usize, lesson: usize) -> bool {
+        self.best(track, lesson).is_some()
+            || match (track, lesson) {
+                (0, 0) => true,
+                (t, 0) => self
+                    .best(t - 1, self.tracks[t - 1].lessons.len() - 1)
+                    .is_some(),
+                (t, l) => self.best(t, l - 1).is_some(),
+            }
+    }
+
+    pub fn total(&self) -> usize {
+        self.tracks.iter().map(|t| t.lessons.len()).sum()
+    }
+
+    pub fn finished(&self) -> usize {
+        self.places()
+            .into_iter()
+            .filter(|(t, l)| self.best(*t, *l).is_some())
+            .count()
+    }
+
+    pub fn places(&self) -> Vec<(usize, usize)> {
+        self.tracks
+            .iter()
+            .enumerate()
+            .flat_map(|(t, track)| (0..track.lessons.len()).map(move |l| (t, l)))
+            .collect()
+    }
+
+    pub fn next_place(&self) -> Option<(usize, usize)> {
+        self.places()
+            .into_iter()
+            .find(|(t, l)| self.best(*t, *l).is_none())
+    }
+
+    fn go_to_next(&mut self) {
+        if let Some((track, lesson)) = self.next_place() {
+            (self.track, self.lesson) = (track, lesson);
+        }
+    }
+
+    pub fn terms(&self) -> Vec<(usize, &Step, bool)> {
+        self.places()
+            .into_iter()
+            .flat_map(|(t, l)| {
+                let known = self.best(t, l).is_some();
+                self.tracks[t].lessons[l]
+                    .steps
+                    .iter()
+                    .filter(|s| s.kind == Kind::Define)
+                    .map(move |s| (t, s, known))
+            })
+            .collect()
+    }
+
+    fn begin(&mut self, place: Option<(usize, usize)>, mut steps: Vec<Step>) {
+        for step in &mut steps {
+            for at in (1..step.options.len()).rev() {
+                let other = self.random(at + 1);
+                step.options.swap(at, other);
+            }
+        }
+        self.play = Some(Play {
+            place,
+            steps,
+            at: 0,
+            cells: FULL,
+            log: Vec::new(),
+            typed: 0,
+            editor: Editor::default(),
+            choice: 0,
+            struck: Vec::new(),
+            cases: Vec::new(),
+            hints: 0,
+            solved: false,
+            revealed: false,
+            tape: Tape::default(),
+            leaving: false,
+            hurt: 0,
+        });
+        self.screen = Screen::Lesson;
+        self.set_step();
+    }
+
+    fn set_step(&mut self) {
+        let Some(play) = &mut self.play else { return };
+        let step = play.step().clone();
+        play.log.clear();
+        play.say(Voice::Doctor, step.say.clone());
+        play.editor = Editor::new(&step.starter, Play::many(&step));
+        play.choice = 0;
+        play.struck = vec![false; step.options.len()];
+        play.cases = vec![None; step.tests.len()];
+        play.hints = 0;
+        play.solved = step.kind == Kind::Define;
+        play.revealed = false;
+        play.tape = Tape::default();
+        play.leaving = false;
+    }
+
+    pub fn start(&mut self, track: usize, lesson: usize) {
+        (self.track, self.lesson) = (track, lesson);
+        let steps = self.tracks[track].lessons[lesson].steps.clone();
+        self.begin(Some((track, lesson)), steps);
+    }
+
+    fn shock(&mut self) {
+        let mut pool: Vec<Step> = self
+            .places()
+            .into_iter()
+            .filter(|(t, l)| self.best(*t, *l).is_some())
+            .flat_map(|(t, l)| self.tracks[t].lessons[l].steps.clone())
+            .filter(|step| step.kind != Kind::Define)
+            .collect();
+        let mut steps = Vec::new();
+        while steps.len() < 6 && !pool.is_empty() {
+            let at = self.random(pool.len());
+            steps.push(pool.swap_remove(at));
+        }
+        if steps.is_empty() {
+            self.notice =
+                "There is nothing to shock yet. Finish one lesson, then come back.".into();
+        } else {
+            self.begin(None, steps);
+        }
+    }
+
+    pub fn tick(&mut self) {
+        self.tick += 1;
+        let tick = self.tick;
+        if self.screen == Screen::Lab {
+            self.lab.tape.tick(tick);
+        }
+        if self.screen == Screen::Lesson
+            && let Some(play) = &mut self.play
+        {
+            play.hurt = play.hurt.saturating_sub(1);
+            if play.typing() {
+                play.typed += 5;
+            }
+            play.tape.tick(tick);
+        }
+    }
+
+    pub fn paste(&mut self, text: &str) {
+        match self.screen {
+            Screen::Lesson => {
+                if let Some(play) = &mut self.play
+                    && !play.solved
+                    && !play.tape.watch
+                {
+                    play.editor.paste(text);
+                }
+            }
+            Screen::Lab => {
+                self.lab.tape.watch = false;
+                let lab = &mut self.lab;
+                if lab.on_input {
+                    lab.input.paste(text);
+                } else {
+                    lab.program.paste(text);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn key(&mut self, key: KeyEvent) {
+        if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+            self.quit = true;
+            return;
+        }
+        self.notice.clear();
+        match self.screen {
+            Screen::Title => self.title_key(key.code),
+            Screen::Map => self.map_key(key.code),
+            Screen::Lesson => self.lesson_key(key),
+            Screen::Done => self.done_key(key.code),
+            Screen::Blackout => self.blackout_key(key.code),
+            Screen::Codex => self.codex_key(key.code),
+            Screen::Lab => self.lab_key(key),
+        }
+    }
+
+    fn title_key(&mut self, key: KeyCode) {
+        match key {
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.menu = (self.menu + MENU.len() - 1) % MENU.len();
+            }
+            KeyCode::Down | KeyCode::Char('j') => self.menu = (self.menu + 1) % MENU.len(),
+            KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
+            KeyCode::Enter => match self.menu {
+                0 => match self.next_place() {
+                    Some((track, lesson)) => self.start(track, lesson),
+                    None => self.screen = Screen::Map,
+                },
+                1 => self.screen = Screen::Map,
+                2 => self.shock(),
+                3 => self.screen = Screen::Codex,
+                _ => self.screen = Screen::Lab,
+            },
+            _ => {}
+        }
+    }
+
+    fn map_key(&mut self, key: KeyCode) {
+        let armed = std::mem::take(&mut self.skip);
+        let worlds = self.tracks.len();
+        let rooms = self.tracks[self.track].lessons.len();
+        match key {
+            KeyCode::Esc | KeyCode::Char('q') => self.screen = Screen::Title,
+            KeyCode::Right | KeyCode::Tab | KeyCode::Char('l') => {
+                self.track = (self.track + 1) % worlds;
+                self.lesson = 0;
+            }
+            KeyCode::Left | KeyCode::BackTab | KeyCode::Char('h') => {
+                self.track = (self.track + worlds - 1) % worlds;
+                self.lesson = 0;
+            }
+            KeyCode::Up | KeyCode::Char('k') => self.lesson = (self.lesson + rooms - 1) % rooms,
+            KeyCode::Down | KeyCode::Char('j') => self.lesson = (self.lesson + 1) % rooms,
+            KeyCode::Enter if armed || self.open(self.track, self.lesson) => {
+                self.start(self.track, self.lesson);
+            }
+            KeyCode::Enter => {
+                self.skip = true;
+                self.notice =
+                    "You have not reached this room yet. Press enter again to break in.".into();
+            }
+            _ => {}
+        }
+    }
+
+    fn done_key(&mut self, key: KeyCode) {
+        match key {
+            KeyCode::Enter => {
+                let place = self.play.take().and_then(|play| play.place);
+                let after = place.and_then(|(t, l)| {
+                    if l + 1 < self.tracks[t].lessons.len() {
+                        Some((t, l + 1))
+                    } else if t + 1 < self.tracks.len() {
+                        Some((t + 1, 0))
+                    } else {
+                        None
+                    }
+                });
+                match after {
+                    Some((track, lesson)) => self.start(track, lesson),
+                    None => self.screen = Screen::Title,
+                }
+            }
+            KeyCode::Esc | KeyCode::Char('q' | 'm') => {
+                self.play = None;
+                self.go_to_next();
+                self.screen = Screen::Map;
+            }
+            _ => {}
+        }
+    }
+
+    fn blackout_key(&mut self, key: KeyCode) {
+        let place = self.play.as_ref().and_then(|play| play.place);
+        match (key, place) {
+            (KeyCode::Enter, Some((track, lesson))) => self.start(track, lesson),
+            (KeyCode::Enter | KeyCode::Esc, _) => {
+                self.play = None;
+                self.screen = Screen::Map;
+            }
+            _ => {}
+        }
+    }
+
+    fn codex_key(&mut self, key: KeyCode) {
+        let count = self.terms().len();
+        match key {
+            KeyCode::Esc | KeyCode::Char('q') => self.screen = Screen::Title,
+            KeyCode::Up | KeyCode::Char('k') => self.codex = (self.codex + count - 1) % count,
+            KeyCode::Down | KeyCode::Char('j') => self.codex = (self.codex + 1) % count,
+            KeyCode::PageUp => self.codex = self.codex.saturating_sub(10),
+            KeyCode::PageDown => self.codex = (self.codex + 10).min(count - 1),
+            _ => {}
+        }
+    }
+
+    fn set_lab(&mut self, lang: Option<Lang>) {
+        let (program, input) = samples(lang);
+        let many = !matches!(lang, None | Some(Lang::Brainfuck | Lang::Ski));
+        self.lab = Lab {
+            lang,
+            program: Editor::new(program, many),
+            input: Editor::new(input, lang.is_none()),
+            on_input: false,
+            tape: Tape::default(),
+        };
+    }
+
+    fn lab_key(&mut self, key: KeyEvent) {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let lab = &mut self.lab;
+        match key.code {
+            KeyCode::Esc if lab.tape.watch => lab.tape.watch = false,
+            KeyCode::Esc => self.screen = Screen::Title,
+            KeyCode::Char('n') if ctrl => {
+                let next = match lab.lang {
+                    None => Some(Lang::ALL[0]),
+                    Some(now) => Lang::ALL
+                        .iter()
+                        .position(|l| *l == now)
+                        .and_then(|at| Lang::ALL.get(at + 1))
+                        .copied(),
+                };
+                self.set_lab(next);
+            }
+            KeyCode::Char('t') if ctrl => lab.tape.toggle(),
+            KeyCode::Tab => {
+                lab.on_input = !lab.on_input;
+                lab.tape.watch = false;
+            }
+            KeyCode::Char('r') if ctrl => run_lab(lab),
+            _ if lab.tape.watch => {
+                lab.tape.key(key.code);
+            }
+            KeyCode::Enter
+                if lab.lang.is_some()
+                    && !(if lab.on_input {
+                        &lab.input
+                    } else {
+                        &lab.program
+                    })
+                    .many =>
+            {
+                run_lab(lab);
+            }
+            _ => {
+                let editor = if lab.on_input {
+                    &mut lab.input
+                } else {
+                    &mut lab.program
+                };
+                editor.key(key);
+            }
+        }
+    }
+
+    fn lesson_key(&mut self, key: KeyEvent) {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let Some(play) = &mut self.play else { return };
+        let leaving = std::mem::take(&mut play.leaving);
+        let kind = play.step().kind;
+        let many = Play::many(play.step());
+        if key.code == KeyCode::Esc {
+            if play.tape.watch && !play.solved {
+                play.tape.watch = false;
+            } else if leaving {
+                self.play = None;
+                self.screen = Screen::Map;
+            } else {
+                play.leaving = true;
+                self.notice = "Leave this lesson? Press esc again. You will start it over.".into();
+            }
+            return;
+        }
+        if play.typing() {
+            play.typed = usize::MAX;
+            if key.code == KeyCode::Enter && play.solved && kind != Kind::Define {
+                return;
+            }
+        }
+        if ctrl && key.code == KeyCode::Char('t') {
+            play.tape.toggle();
+            return;
+        }
+        if play.tape.watch && play.tape.key(key.code) {
+            return;
+        }
+        if play.solved {
+            if key.code == KeyCode::Enter {
+                self.advance();
+            }
+            return;
+        }
+        let check = (ctrl && key.code == KeyCode::Char('r'))
+            || key.code == KeyCode::F(5)
+            || (key.code == KeyCode::Enter && !many);
+        match key.code {
+            KeyCode::Tab => self.hint(),
+            _ if check => {
+                play.tape.watch = false;
+                if kind == Kind::Ask {
+                    self.choose();
+                } else {
+                    self.check();
+                }
+            }
+            _ if kind == Kind::Ask => {
+                let count = play.struck.len();
+                match key.code {
+                    KeyCode::Up | KeyCode::Char('k') => play.turn(count - 1),
+                    KeyCode::Down | KeyCode::Char('j') => play.turn(1),
+                    KeyCode::Char(c) => {
+                        if let Some(at) = c.to_digit(10).map(|d| d as usize)
+                            && (1..=count).contains(&at)
+                        {
+                            play.choice = at - 1;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {
+                play.tape.watch = false;
+                play.editor.key(key);
+            }
+        }
+    }
+
+    fn hit(&mut self, amount: u8) {
+        let Some(play) = &mut self.play else { return };
+        play.cells = play.cells.saturating_sub(amount);
+        play.hurt = 10;
+        if play.cells == 0 {
+            self.screen = Screen::Blackout;
+        }
+    }
+
+    fn choose(&mut self) {
+        let Some(play) = &mut self.play else { return };
+        let at = play.choice;
+        if play.struck[at] {
+            return;
+        }
+        let option = play.step().options[at].clone();
+        play.say(Voice::You, option.text);
+        if option.right {
+            play.say(Voice::Right, option.reply);
+            play.solved = true;
+        } else {
+            play.struck[at] = true;
+            play.turn(1);
+            play.say(Voice::Wrong, option.reply);
+            self.hit(1);
+        }
+    }
+
+    fn check(&mut self) {
+        let Some(play) = &mut self.play else { return };
+        let step = play.step().clone();
+        let answer = play.editor.text();
+        let verdict = judge::judge(&step, &answer);
+        if !answer.trim().is_empty() {
+            let shown = if Play::many(&step) {
+                "Here, try this one.".to_string()
+            } else {
+                format!("`{answer}`")
+            };
+            play.say(Voice::You, shown);
+        }
+        if let (Kind::Code, Some(language)) = (step.kind, step.lang) {
+            play.cases = step
+                .tests
+                .iter()
+                .map(|case| {
+                    let run = lang::run(language, &answer, &case.input);
+                    Some(
+                        run.end == lang::End::Done
+                            && lang::same_output(language, &run.out, &case.out),
+                    )
+                })
+                .collect();
+        }
+        play.revealed |= verdict.reveal;
+        play.tape.load(verdict.run, verdict.right);
+        if verdict.right {
+            play.solved = true;
+            play.revealed = true;
+            play.say(Voice::Right, verdict.reply);
+        } else {
+            play.say(Voice::Wrong, verdict.reply);
+            if !verdict.free {
+                self.hit(1);
+            }
+        }
+    }
+
+    fn hint(&mut self) {
+        let Some(play) = &mut self.play else { return };
+        let step = play.step().clone();
+        if step.kind == Kind::Ask {
+            play.say(
+                Voice::Hint,
+                "No hints for these. Pick the one you doubt least. The wrong ones explain themselves.",
+            );
+            return;
+        }
+        let cost = u8::from(play.cells > 1);
+        if let Some(hint) = step.hints.get(play.hints) {
+            play.say(Voice::Hint, hint.clone());
+            play.cells -= cost;
+        } else if play.hints == step.hints.len() {
+            let answer = if step.kind == Kind::Predict {
+                step.answers[0].clone()
+            } else {
+                step.solution.clone()
+            };
+            play.say(
+                Voice::Hint,
+                "This is one answer. Type it in yourself, and before you go on, say why it works.",
+            );
+            play.log.push((Voice::Answer, answer));
+            play.cells -= cost;
+        } else {
+            return;
+        }
+        play.hints += 1;
+    }
+
+    fn advance(&mut self) {
+        let Some(play) = &mut self.play else { return };
+        if play.at + 1 < play.steps.len() {
+            play.at += 1;
+            self.set_step();
+            return;
+        }
+        let (place, cells) = (play.place, play.cells);
+        if let Some((track, lesson)) = place {
+            let words = play.steps.iter().filter(|s| s.kind == Kind::Define).count();
+            self.last = (cells, words);
+            let key = self.key_of(track, lesson);
+            if let Err(error) = self.save.finish(key, cells) {
+                self.notice = format!("I could not save your progress: {error}");
+            }
+        } else {
+            self.last = (cells, 0);
+        }
+        self.screen = Screen::Done;
+    }
+}
+
+fn run_lab(lab: &mut Lab) {
+    if let Some(language) = lab.lang {
+        let run = lang::run(language, &lab.program.text(), &lab.input.text());
+        lab.tape.load(Some(run), true);
+    }
+}

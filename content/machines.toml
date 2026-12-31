@@ -1,0 +1,515 @@
+id = "machines"
+name = "Machines"
+tagline = "what a regex really is"
+about = "Under every regex sits a machine with no memory except for where it is standing. Build a few, and you will know exactly what regex can never do."
+
+[[lesson]]
+id = "state"
+title = "A machine that only stands"
+question = "What is the least a machine needs, to answer yes or no?"
+outro = "You can build a machine that says yes. What does a machine do with a letter it does not expect?"
+
+[[lesson.step]]
+kind = "ask"
+say = '''Forget text for a minute. Think of a turnstile in the metro. A coin unlocks it. A push locks it again.
+
+What does it have to remember, to do its job?'''
+[[lesson.step.options]]
+text = "How many coins it got today"
+reply = "Would it behave any differently after 10 coins than after 1000? Then what does it really need?"
+[[lesson.step.options]]
+text = "Only if it is locked or unlocked right now"
+reply = "Yes. The whole history, squeezed into one fact: where am I now? We call that a state."
+right = true
+[[lesson.step.options]]
+text = "Who paid last"
+reply = "Does it treat you differently from me? What changes its behaviour?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''Here is a machine for text. It starts in `even`. Each line says: from this state, on this symbol, go to that state. If it stands in an `accept` state when the text ends, it says yes.
+
+The input is `1011`. Which answer, yes or no?'''
+show = '''start even
+accept even
+even 0 even
+even 1 odd
+odd 0 odd
+odd 1 even'''
+answers = ["no"]
+after = '''Even, odd, odd, even, odd. It ends in odd, so no. Walk through it on the right, and watch it forget everything except for one word.'''
+hints = ["Put a finger on `even`. Read 1. Where does your finger go?", "Even, odd, odd, even..."]
+[lesson.step.demo]
+lang = "machine"
+program = '''start even
+accept even
+even 0 even
+even 1 odd
+odd 0 odd
+odd 1 even'''
+input = "1011"
+
+[[lesson.step]]
+kind = "ask"
+say = '''So which texts does that machine accept?'''
+[[lesson.step.options]]
+text = "Texts of even length"
+reply = "Try `0`. One symbol. Where does it end?"
+[[lesson.step.options]]
+text = "Texts with an even number of 1"
+reply = "Yes. It cannot count, but it knows if the count is even. It never needed the number itself."
+right = true
+[[lesson.step.options]]
+text = "Texts that end in 0"
+reply = "Try `11`. It ends in 1. Where does the machine stand?"
+
+[[lesson.step]]
+kind = "code"
+lang = "machine"
+say = '''Your turn. Build a machine that says yes when the text *ends in 1*. The only symbols are 0 and 1.
+
+Ask yourself: at any moment, which one fact do I need to know about the past?'''
+starter = '''start no
+accept yes
+'''
+solution = '''start no
+accept yes
+no 0 no
+no 1 yes
+yes 0 no
+yes 1 yes'''
+hints = ["Two states are enough: the last symbol was 1, or it was not.", "Every state needs one line for 0 and one line for 1.", "From `yes`, reading 0 takes you back to `no`."]
+after = '''Two states and four arrows. As a regex you would write `1$`. Remember this pair.'''
+[[lesson.step.tests]]
+in = "1"
+out = "yes"
+[[lesson.step.tests]]
+in = "10"
+out = "no"
+[[lesson.step.tests]]
+in = "0101"
+out = "yes"
+[[lesson.step.tests]]
+in = "11"
+out = "yes"
+[[lesson.step.tests]]
+in = ""
+out = "no"
+
+[[lesson.step]]
+kind = "define"
+term = "Deterministic finite automaton"
+formal = '''A tuple (Q, Σ, δ, q0, F): a finite set of states Q, an alphabet Σ, a transition function δ from Q × Σ to Q, a start state q0 in Q, and a set of accepting states F inside Q. Short: DFA.'''
+plain = '''A few places to stand, and for each symbol exactly one arrow out of each place. Where you stand at the end is the answer.'''
+show = '''Q   { no, yes }
+Σ   { 0, 1 }
+δ   the arrows
+q0  no
+F   { yes }'''
+
+[[lesson]]
+id = "trap"
+title = "No way back"
+question = "How does a machine say: this can never be right again?"
+outro = "Every machine so far knew exactly where to go. What if it did not have to choose?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''This machine should accept only `ab`. There is no arrow for `b` out of `s`. When an arrow is missing here, the machine has nowhere to stand, and the text is lost for good.
+
+Input `abb`. Yes or no?'''
+show = '''start s
+accept end
+s a mid
+mid b end'''
+answers = ["no"]
+after = '''It stood in `end` after ab, and then one more b came and there was no arrow. A machine answers only when the text is *over*. Being right halfway counts for nothing.'''
+hints = ["After `ab` it stands in `end`. But is the text finished?"]
+[[lesson.step.traps]]
+when = "yes"
+reply = "It did reach `end`. But one letter is still waiting. Which arrow does it take from there?"
+[lesson.step.demo]
+lang = "machine"
+program = '''start s
+accept end
+s a mid
+mid b end'''
+input = "abb"
+
+[[lesson.step]]
+kind = "code"
+lang = "machine"
+say = '''Build the machine for `ab*c`: one a, any number of b, one c, and nothing after that.'''
+starter = '''start s
+accept end
+'''
+solution = '''start s
+accept end
+s a mid
+mid b mid
+mid c end'''
+hints = ["What does a star look like as an arrow? Something that repeats without changing anything.", "An arrow may point back to the state it came from.", "`mid b mid`"]
+after = '''The star is a loop. It is an arrow that goes back to where it started. Zero rounds, or a thousand, the machine cannot tell and does not care.'''
+[[lesson.step.tests]]
+in = "ac"
+out = "yes"
+[[lesson.step.tests]]
+in = "abbbc"
+out = "yes"
+[[lesson.step.tests]]
+in = "ab"
+out = "no"
+[[lesson.step.tests]]
+in = "abcc"
+out = "no"
+[[lesson.step.tests]]
+in = "bc"
+out = "no"
+
+[[lesson.step]]
+kind = "code"
+lang = "machine"
+say = '''Accept texts of a and b that *never* have two b in a row.'''
+solution = '''start ok
+accept ok risky
+ok a ok
+ok b risky
+risky a ok'''
+hints = ["What do you need to know? Only if the last symbol was a b.", "After a b you may still say yes. So `accept` can list two states.", "In the risky state, a second b should have no arrow."]
+after = '''The rule about the past became one state. If you can name the danger, you can build it.'''
+[[lesson.step.tests]]
+in = "abab"
+out = "yes"
+[[lesson.step.tests]]
+in = "abba"
+out = "no"
+[[lesson.step.tests]]
+in = "b"
+out = "yes"
+[[lesson.step.tests]]
+in = ""
+out = "yes"
+[[lesson.step.tests]]
+in = "aabaab"
+out = "yes"
+[[lesson.step.tests]]
+in = "bb"
+out = "no"
+
+[[lesson.step]]
+kind = "define"
+term = "Dead state"
+formal = '''A state that does not accept and from which no accepting state can be reached. A missing transition is read as a move into an implied dead state.'''
+plain = '''The point of no return. It is why a machine can give up early, and why `^abc` fails fast on a long line.'''
+show = '''mid  x  dead
+dead .  dead'''
+
+[[lesson]]
+id = "many"
+title = "Standing in two places"
+question = "What if a machine could take both roads?"
+outro = "Stars are loops, sequences are chains, and `|` is a fork. Do you feel where this is going?"
+
+[[lesson.step]]
+kind = "ask"
+say = '''You want texts that end in `ab`. You read an a. Is this the a of the final `ab`, or just some a in the middle?'''
+[[lesson.step.options]]
+text = "Look at the next letters to find out"
+reply = "The machine reads one symbol at a time and cannot peek. It has to act now. What can you do, if you refuse to choose?"
+[[lesson.step.options]]
+text = "You cannot know yet"
+reply = "Right. So do not choose. Bet on both: one of you stays at the start, one of you walks on. If any of you ends well, the answer is yes."
+right = true
+
+[[lesson.step]]
+kind = "predict"
+say = '''In this machine, `.` is any symbol. On an a, two arrows leave `s`, and it takes both.
+
+After reading `aa`, in how many states does it stand at once?'''
+show = '''start s
+accept end
+s . s
+s a mid
+mid b end'''
+answers = ["2", "two"]
+after = '''It stands in s and in mid. The first bet on mid died when the second a came, and a new bet was placed. Watch the crowd move.'''
+hints = ["After the first a: s and mid. Now read another a from each of them.", "mid has no arrow for a, so that one dies. What does s do?"]
+[[lesson.step.traps]]
+when = "3"
+reply = "You kept a dead one. From mid, is there an arrow for a?"
+[lesson.step.demo]
+lang = "machine"
+program = '''start s
+accept end
+s . s
+s a mid
+mid b end'''
+input = "aab"
+loose = true
+
+[[lesson.step]]
+kind = "code"
+lang = "machine"
+say = '''Use the crowd. Accept texts that *contain* `aba` somewhere. Letters are a and b.'''
+starter = '''start s
+accept end
+s . s
+'''
+solution = '''start s
+accept end
+s . s
+s a one
+one b two
+two a end
+end . end'''
+hints = ["`s . s` is the one who waits. From s, bet on a.", "Then a chain: one, two, end.", "Once you have found it, nothing may take it away. What arrow does `end` need?"]
+after = '''Waiting, betting, and never letting go of a win. This is `.*aba.*`, drawn as a machine.'''
+[[lesson.step.tests]]
+in = "aba"
+out = "yes"
+[[lesson.step.tests]]
+in = "bbabab"
+out = "yes"
+[[lesson.step.tests]]
+in = "ababbb"
+out = "yes"
+[[lesson.step.tests]]
+in = "abba"
+out = "no"
+[[lesson.step.tests]]
+in = "aaba"
+out = "yes"
+
+[[lesson.step]]
+kind = "ask"
+say = '''Standing in many places sounds much stronger. Can such a machine recognise things that a machine with a single position never could?'''
+[[lesson.step.options]]
+text = "Yes, it is like many machines at once"
+reply = "With 3 states, how many different crowds are possible? Each state is either in or out. Is that number finite? Then what if every *crowd* was a state?"
+[[lesson.step.options]]
+text = "No, every possible crowd could be one state of a bigger machine"
+reply = "Beautiful, isn't it. With n states there are at most 2 to the n crowds. Many, but finite. So the two kinds have equal power, and one is just smaller to write."
+right = true
+
+[[lesson.step]]
+kind = "define"
+term = "Nondeterministic finite automaton"
+formal = '''A finite automaton whose transition function gives a set of states. It accepts if at least one path ends in an accepting state. The subset construction turns any NFA into an equivalent DFA.'''
+plain = '''A machine that places every bet at once. Easier to draw, equally strong. Fast regex engines run the crowd, and so they never backtrack.'''
+show = '''s  a  s
+s  a  mid     same symbol, two arrows'''
+
+[[lesson]]
+id = "kleene"
+title = "The same thing twice"
+question = "Is there a regex for every machine?"
+outro = "Regex and machines are the same thing. So whatever a machine cannot do, no regex can do. And a machine has a very clear weakness."
+
+[[lesson.step]]
+kind = "ask"
+say = '''Collect what you saw. In a machine, `ab` is a chain of two arrows, and `a*` is an arrow back to itself. What is `a|b`?'''
+[[lesson.step.options]]
+text = "Two arrows out of one state"
+reply = "Yes, a fork. Chain, loop, fork. Three shapes, and classic regex has exactly three operations. That is no accident."
+right = true
+[[lesson.step.options]]
+text = "Two machines, one after the other"
+reply = "One after the other means *and then*. What does *or* look like, when you stand at a crossing?"
+
+[[lesson.step]]
+kind = "regex"
+say = '''Now go the other way. Read this machine, and write it as a regex that matches the whole line.
+
+start s, accept end
+`s a s`
+`s b end`
+`end b end`'''
+text = '''b
+aab
+abbb
+aa
+aba'''
+hidden = '''bbbb
+ba'''
+solution = '''^a*b+$'''
+hints = ["What does the loop on s say? Then what has to happen at least once?", "Any number of a, then a b, then any number of b."]
+after = '''A picture became a line of text. This works for every machine without exception, and in both directions.'''
+
+[[lesson.step]]
+kind = "code"
+lang = "machine"
+say = '''And once more in the other direction. Build the machine for `(ab)+`.'''
+solution = '''start s
+accept end
+s a mid
+mid b end
+end a mid'''
+hints = ["First the chain for one ab.", "After one ab you may stop, or begin again. What does another a do from `end`?"]
+after = '''The plus became an arrow back into the chain.'''
+[[lesson.step.tests]]
+in = "ab"
+out = "yes"
+[[lesson.step.tests]]
+in = "ababab"
+out = "yes"
+[[lesson.step.tests]]
+in = "aba"
+out = "no"
+[[lesson.step.tests]]
+in = ""
+out = "no"
+[[lesson.step.tests]]
+in = "abb"
+out = "no"
+
+[[lesson.step]]
+kind = "define"
+term = "Regular language"
+formal = '''A set of strings that some finite automaton accepts. By Kleene's theorem these are exactly the sets described by regular expressions built from sequence, `|` and `*`.'''
+plain = '''The word *regular* in regular expression is this one. It means: a machine with a fixed number of states can decide it.'''
+show = '''ab     chain
+a*     loop
+a|b    fork'''
+
+[[lesson]]
+id = "count"
+title = "What it can never do"
+question = "Why can nobody write a regex for balanced brackets?"
+outro = '''The machine reads, moves on, and never writes anything down. That is its whole tragedy.
+
+So let it write. In the next world, you change the text itself.'''
+
+[[lesson.step]]
+kind = "code"
+lang = "machine"
+say = '''Warm up. Accept some a, followed by the *same number* of b. But only for one or two of them: `ab` and `aabb`.'''
+solution = '''start s
+accept end
+s a one
+one b end
+one a two
+two b one2
+one2 b end'''
+hints = ["You must remember how many a you saw. Use one state for each amount.", "one: a single a so far. two: two of them. Then come back down."]
+after = '''It worked, because you used one state for each number.'''
+[[lesson.step.tests]]
+in = "ab"
+out = "yes"
+[[lesson.step.tests]]
+in = "aabb"
+out = "yes"
+[[lesson.step.tests]]
+in = "aab"
+out = "no"
+[[lesson.step.tests]]
+in = "abb"
+out = "no"
+[[lesson.step.tests]]
+in = "ba"
+out = "no"
+
+[[lesson.step]]
+kind = "ask"
+say = '''Now for *any* number of a. What goes wrong?'''
+[[lesson.step.options]]
+text = "It needs a separate state for each count, and counts never end"
+reply = "Exactly. A finite machine, an infinite number of things to remember. It is not hard. It is impossible."
+right = true
+[[lesson.step.options]]
+text = "It would be slow"
+reply = "Machines read each symbol once. Speed is their best side. How many states did the number 2 cost? And the number 1000?"
+[[lesson.step.options]]
+text = "Nothing, use a loop"
+reply = "A loop forgets how often it went round. Remember, zero rounds or a thousand, it cannot tell. Is that good enough here?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''Make it a proof. A machine has 5 states. You feed it 5 letters of a. With the start position, it has now stood in 6 places in a row.
+
+At least how many of those places must have been the same state? Write the number.'''
+answers = ["2", "two"]
+after = '''Six visits, five rooms, so some room was visited twice. Between those two visits the machine walked in a circle, and it has no idea how often. Go round once more: more a, the same b, and it still says yes. So it is wrong. For every machine, whatever its size.'''
+hints = ["Six pigeons, five holes."]
+
+[[lesson.step]]
+kind = "define"
+term = "Pumping lemma"
+formal = '''For each regular language L there is a length p, such that every string w in L with at least p symbols can be written as w = xyz, with y not empty and |xy| ≤ p, where every string x yⁿ z for n ≥ 0 is also in L.'''
+plain = '''If a text is longer than the machine has states, the machine walked in a circle somewhere. That circle can be repeated for free. If repeating it breaks your rule, then no regex can check your rule.'''
+show = '''a a [a a] b b b b     the circle
+a a [a a][a a] b b b b     still accepted, but wrong'''
+
+[[lesson]]
+id = "three"
+title = "Divide without numbers"
+question = "How much can you do with no memory at all?"
+outro = "You divided a number of any size by three, with three places to stand. Now, let us give the machine a pencil."
+
+[[lesson.step]]
+kind = "ask"
+say = '''One last surprise. Read a binary number from left to right. You had the value v, and now one more digit d arrives. What is the new value?'''
+[[lesson.step.options]]
+text = "v + d"
+reply = "Take `1`, which is 1. Append a 0 and you get `10`, which is 2. Is that 1 + 0?"
+[[lesson.step.options]]
+text = "2 times v, plus d"
+reply = "Yes. Just like appending a digit in decimal is ten times plus that digit."
+right = true
+[[lesson.step.options]]
+text = "v times d"
+reply = "Then every 0 would destroy the number. What happens to 7 in decimal, when you write a 0 behind it?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''We only care about the remainder after dividing by 3. The remainder is 2, and a `1` arrives. Two times 2, plus 1, is 5. What is the new remainder?'''
+answers = ["2", "two"]
+after = '''The remainder alone was enough to find the next remainder. You never needed the number. That means that the remainder can be a *state*.'''
+hints = ["What is left over when you take 3 from 5?"]
+
+[[lesson.step]]
+kind = "code"
+lang = "machine"
+say = '''Build it. Say yes if the binary number can be divided by 3. Name the states after the remainder: r0, r1, r2.
+
+Work out six arrows. New remainder is two times old, plus digit, modulo 3.'''
+starter = '''start r0
+accept r0
+'''
+solution = '''start r0
+accept r0
+r0 0 r0
+r0 1 r1
+r1 0 r2
+r1 1 r0
+r2 0 r1
+r2 1 r2'''
+hints = ["From r0: 0 gives 0, and 1 gives 1.", "From r1: 2 times 1 is 2. Add the digit. When does it become 3?", "From r2: 4 leaves 1, and 5 leaves 2."]
+after = '''No arithmetic, no memory, any size of number. This is what Kleene promised: there is also a regex for it. It is ugly. You have seen enough for today.'''
+[[lesson.step.tests]]
+in = "0"
+out = "yes"
+[[lesson.step.tests]]
+in = "11"
+out = "yes"
+[[lesson.step.tests]]
+in = "110"
+out = "yes"
+[[lesson.step.tests]]
+in = "111"
+out = "no"
+[[lesson.step.tests]]
+in = "1001"
+out = "yes"
+[[lesson.step.tests]]
+in = "1010"
+out = "no"
+[[lesson.step.tests]]
+in = "110110110110"
+out = "yes"
+
+[[lesson.step]]
+kind = "define"
+term = "State as knowledge"
+formal = '''By the Myhill Nerode theorem, two prefixes may share a state exactly when no continuation tells them apart. A language is regular if and only if the number of such classes is finite.'''
+plain = '''A state is everything you still need to know about the past, and nothing more. If you can say it in one of finitely many ways, a machine can do it.'''
+show = '''1, 100, 111   all leave 1   the same state'''

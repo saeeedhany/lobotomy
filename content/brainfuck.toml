@@ -1,0 +1,446 @@
+id = "brainfuck"
+name = "Brainfuck"
+tagline = "eight symbols, no mercy"
+about = "Urban Müller made it in 1993, to fit a compiler into a few hundred bytes. A tape of numbers, one finger, eight commands. Everything else, you build yourself."
+
+[[lesson]]
+id = "tape"
+title = "A tape and a finger"
+question = "What is the least you need to write things down?"
+outro = "You can store numbers. But nobody can see them. How does a number become a letter?"
+
+[[lesson.step]]
+kind = "ask"
+say = '''Here is your entire computer: a long row of boxes, each with a number, all zero at first. And one finger that points at a box.
+
+`+` adds one to the box under the finger. `-` takes one away. `>` and `<` move the finger. What does `+++` do?'''
+[[lesson.step.options]]
+text = "Puts 1 into three boxes"
+reply = "Did anything tell the finger to move? Then where do all three land?"
+[[lesson.step.options]]
+text = "Puts 3 into the first box"
+reply = "Yes. There are no numbers in this language. You say three by doing something three times. You know that already, from the bars."
+right = true
+
+[[lesson.step]]
+kind = "predict"
+say = '''What is in the first three boxes at the end? Write it like `1 2 3`.'''
+show = '''++>+++>+<-'''
+answers = ["2 2 1"]
+after = '''The last `<` went back to the second box, and the `-` hit that one. Always ask one thing: *where is my finger?* Nearly every bug here is the finger in the wrong place.'''
+hints = ["Keep a finger on the screen. Really, do it.", "After `++>+++>+` you have 2 3 1. Then?"]
+[[lesson.step.traps]]
+when = "2 3 0"
+reply = "The `-` hit the third box in your head. But what did `<` do just before?"
+[[lesson.step.traps]]
+when = "2 3 1"
+reply = "Right until the last two symbols. What do `<` and `-` do?"
+[lesson.step.demo]
+lang = "brainfuck"
+program = '''++>+++>+<-'''
+loose = true
+
+[[lesson.step]]
+kind = "predict"
+say = '''Each box is one byte: it holds 0 to 255. The box is 0, and you run `-`. What does it hold now?'''
+answers = ["255"]
+after = '''It wraps around like a clock. Going below zero lands on 255. Strange now, useful later.'''
+hints = ["Think of a clock with 256 hours, from 0 to 255. Go back one from 0."]
+[[lesson.step.traps]]
+when = "-1"
+reply = "A byte has no minus sign. It only knows 0 to 255. If it goes round in a circle, what comes before 0?"
+[lesson.step.demo]
+lang = "brainfuck"
+program = "-"
+loose = true
+
+[[lesson.step]]
+kind = "define"
+term = "Brainfuck"
+formal = '''A language with eight instructions that act on an array of byte cells (30,000 in the original), a data pointer and two byte streams. Every other character is a comment.'''
+plain = '''A Turing machine with its shirt off. This version wraps cells at 256, stops you at the left end, and reads 0 when the input is over.'''
+show = '''>  <    move the finger
++  -    change the box
+.  ,    write out, read in
+[  ]    repeat while the box is not zero'''
+
+[[lesson]]
+id = "print"
+title = "Numbers are letters"
+question = "How does a number become a letter?"
+outro = "Sixty five plus signs for one letter. Your hand hurts. There must be a way to say: again."
+
+[[lesson.step]]
+kind = "predict"
+say = '''The `.` writes out the box under the finger, as a *character*. Computers agreed long ago that 65 is A, 66 is B, and so on.
+
+If the box holds 72, which letter comes out?'''
+show = '''A 65   B 66   C 67   D 68   E 69   F 70   G 71   ...'''
+answers = ["h"]
+after = '''H. A letter was always just a number that somebody agreed on. In regex, `[A-Z]` was really: 65 to 90. That is why ranges work at all.'''
+hints = ["Keep counting. G is 71."]
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''A box starts at 33 for you, and 33 is the character `!`. Print it, and then print the next character after it, which is `"`.'''
+starter = '''+++++++++++++++++++++++++++++++++'''
+solution = '''+++++++++++++++++++++++++++++++++.+.'''
+hints = ["Print. Change the box by one. Print."]
+after = '''After printing, the box still holds its number. Neighbours in the alphabet are cheap: one `+` and you are there.'''
+[[lesson.step.tests]]
+out = '''!"'''
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Again there are 33 in the box. Print `!!#`, with as few symbols as you can. You may add 6 at most.'''
+starter = '''+++++++++++++++++++++++++++++++++'''
+solution = '''+++++++++++++++++++++++++++++++++..++.'''
+limit = 39
+hints = ["The box does not change when you print it. So what is the cheapest way to print it twice?", "`#` is 35."]
+after = '''Print twice, walk two steps, print.'''
+[[lesson.step.tests]]
+out = "!!#"
+
+[[lesson.step]]
+kind = "define"
+term = "ASCII"
+formal = '''A 1963 standard that assigns the numbers 0 to 127 to characters. Digits begin at 48, capitals at 65, small letters at 97. UTF 8 keeps these numbers.'''
+plain = '''The agreement about which number means which letter. Worth knowing by heart: 32 is a space, 48 is `0`, 65 is `A`, 97 is `a`, and 10 is a new line. A small letter is its capital plus 32.'''
+show = '''space 32    0 48    A 65    a 97    newline 10'''
+
+[[lesson]]
+id = "loop"
+title = "Again"
+question = "How do you repeat, with no numbers to count to?"
+outro = "You can count down. Now make the countdown do some work."
+
+[[lesson.step]]
+kind = "ask"
+say = '''`[` and `]` make a loop. At `[`, if the box under the finger is zero, jump past the `]`. At `]`, if it is *not* zero, go back to the `[`.
+
+The box holds 5. What does `[-]` do?'''
+[[lesson.step.options]]
+text = "Takes one away, so 4"
+reply = "And then it reaches `]` with a 4 in the box. Is 4 zero?"
+[[lesson.step.options]]
+text = "Empties the box, whatever was in it"
+reply = "Yes. Take one, look, take one, look. It ends exactly when the box is zero. Everybody who writes this language writes `[-]` in their sleep."
+right = true
+[[lesson.step.options]]
+text = "Runs forever"
+reply = "Each round takes one away. You know this argument: something shrinks and cannot go below zero. So?"
+
+[[lesson.step]]
+kind = "predict"
+say = '''How often is the `.` run here?'''
+show = '''+++[.-]'''
+answers = ["3", "three"]
+after = '''Three times. The box was the counter, and the loop asked it each time. There is no `for` here, but you just wrote one.'''
+hints = ["What is in the box before each round? 3, then?"]
+[[lesson.step.traps]]
+when = "4"
+reply = "Is there a round with zero in the box? What does `[` or `]` do at zero?"
+[lesson.step.demo]
+lang = "brainfuck"
+program = "+++[.-]"
+loose = true
+
+[[lesson.step]]
+kind = "predict"
+say = '''And here? The answer is one word: what does this program never do?'''
+show = '''+[>+<]'''
+answers = ["stop", "end", "halt", "finish", "terminate"]
+after = '''The first box is the one being asked, and nobody ever changes it. A loop must change the thing it asks about. Same lesson as `a -> ba`.'''
+hints = ["Which box is asked at `]`? Does it ever change?"]
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Move. The first box holds 4 (already typed). Make the *second* box 4 and the first 0. To prove it, finish with the finger on the second box and print it. I look for the character number 4.'''
+starter = '''++++'''
+solution = '''++++[->+<]>.'''
+hints = ["One round: take one here, add one there, come back.", "Coming back matters. `]` asks the box under the finger.", "`[->+<]` and then step over and print."]
+after = '''Take one, give one, until there is nothing left to take. `[->+<]` is the most important sentence in this language.'''
+[[lesson.step.tests]]
+out = "\u0004"
+
+[[lesson.step]]
+kind = "define"
+term = "Loop invariant"
+formal = '''A condition that holds before the loop and after each of its rounds. Together with the exit condition it proves what the loop achieves.'''
+plain = '''Something that stays true all the time. In `[->+<]` the two boxes always add up to 4. At the end the first is 0, so the second has to be 4. That is a proof and not a hope.'''
+show = '''4 0     3 1     2 2     1 3     0 4'''
+
+[[lesson]]
+id = "multiply"
+title = "Work for the counter"
+question = "How do you reach 65 without 65 plus signs?"
+outro = "You can make any number from nothing. Next, let the outside world in."
+
+[[lesson.step]]
+kind = "predict"
+say = '''Moving adds one per round. What if you add *more* than one each round? What is in the second box after this?'''
+show = '''+++++[->+++<]'''
+answers = ["15", "fifteen"]
+after = '''Five rounds of three. A moving loop that gives more than it takes is multiplication.'''
+hints = ["How many rounds? How much per round?"]
+[lesson.step.demo]
+lang = "brainfuck"
+program = "+++++[->+++<]"
+loose = true
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Print `A`, which is 65. You have 30 symbols and not one more.
+
+What is close to 65, and easy to multiply?'''
+solution = '''++++++++[->++++++++<]>+.'''
+limit = 30
+hints = ["8 times 8 is 64.", "Eight in the first box. Each round puts eight into the second.", "Then step over, add the missing one, and print."]
+after = '''Eight times eight, plus one. From now on you will look at every number and see its factors.'''
+[[lesson.step.tests]]
+out = "A"
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Print `Hi`. H is 72 and i is 105. In 50 symbols.
+
+You need not start from zero for the second letter.'''
+solution = '''+++++++++[->++++++++<]>.<+++++++++++[->+++<]>.'''
+limit = 50
+hints = ["72 is 9 times 8. The step to 105 is 33. What is 33?", "After printing H, go back to the empty counter and use it again: 11 rounds of 3.", "Or fill two boxes in one loop, with 8 and 11 per round."]
+after = '''You spoke. It took you some forty symbols to say two letters, and you know what each of them does.'''
+[[lesson.step.tests]]
+out = "Hi"
+
+[[lesson.step]]
+kind = "define"
+term = "Constant folding by loops"
+formal = '''Building a constant as a × b + c with a counted loop. This needs about a + b + c symbols instead of a × b + c.'''
+plain = '''Length traded for thought. Finding the shortest program for a number is still a sport, and it has no general solution.'''
+show = '''65      8 x 8 + 1
+100     10 x 10
+72 101  one loop can fill several boxes'''
+
+[[lesson]]
+id = "input"
+title = "Open your ears"
+question = "How do you react to something you do not know yet?"
+outro = "You can hear, and answer. But as soon as you use a value, it is destroyed. How do you keep something?"
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''`,` reads one character from the input into the box. When there is no more input, it puts a 0.
+
+Repeat everything you hear, until the input is over.'''
+solution = ''',[.,]'''
+hints = ["Read one. As long as it is not zero: print it, and read the next.", "`,[.,]`"]
+after = '''Six symbols... no, five. It is the Unix program *cat*, in five symbols. The 0 at the end of the input is just what the loop was waiting for.'''
+[[lesson.step.tests]]
+in = "hey"
+out = "hey"
+[[lesson.step.tests]]
+in = "x"
+out = "x"
+[[lesson.step.tests]]
+in = "a b c"
+out = "a b c"
+
+[[lesson.step]]
+kind = "ask"
+say = '''Now shift each letter by one, so that `HAL` becomes `IBM`. Where in `,[.,]` does the change belong?'''
+[[lesson.step.options]]
+text = "After the dot"
+reply = "Then you change what you have already said. And right afterwards the `,` overwrites it. When must the change happen?"
+[[lesson.step.options]]
+text = "Before the dot, inside the loop"
+reply = "Yes: hear, change, speak, hear."
+right = true
+[[lesson.step.options]]
+text = "Before the loop"
+reply = "How many letters would that touch?"
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Small letters come in. Print them in capitals. A capital is its small letter minus 32.
+
+You have 25 symbols, so 32 minus signs will not fit. You will need a counter in a second box.'''
+solution = ''',[>++++[-<-------->]<.,]'''
+limit = 25
+hints = ["32 is 4 times 8. Count to 4 in the box beside the letter.", "In each round, walk to the letter, take 8 away, and walk back.", "`>++++[-<-------->]<` and then print and read."]
+after = '''A loop in a loop. The inner one always left its counter at zero, clean for the next letter. Always tidy up behind you.'''
+[[lesson.step.tests]]
+in = "brain"
+out = "BRAIN"
+[[lesson.step.tests]]
+in = "z"
+out = "Z"
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Now print the input *backwards*. For the first time, you need the length of the tape.
+
+When you read, you can walk. When you print, you can walk back.'''
+solution = '''>,[>,]<[.<]'''
+hints = ["Put each letter into its own box: read, step right, read...", "At the end you stand on a 0. Step back, and print while there is something.", "What stops you on the left? You need a zero there too. So begin one box further in."]
+after = '''You used an empty box as a wall. Zeros at both ends, so both loops know when to stop. This is also how C stores its text.'''
+[[lesson.step.traps]]
+when = ''',[>,]<[.<]'''
+reply = '''So close. Going back, you ran past the first box, off the tape. What should stand there to stop you?'''
+[[lesson.step.tests]]
+in = "abc"
+out = "cba"
+[[lesson.step.tests]]
+in = "drawer"
+out = "reward"
+
+[[lesson.step]]
+kind = "define"
+term = "Sentinel"
+formal = '''A special value placed at the end of data, so that a loop can detect the end without knowing the length.'''
+plain = '''A guard at the gate. Zero is the natural guard here, because `[` and `]` can only see zero.'''
+show = '''0  a  b  c  0
+^           ^
+wall     wall'''
+
+[[lesson]]
+id = "copy"
+title = "Keep it"
+question = "Reading a box destroys it. How do you copy one?"
+outro = "Copying means: move to two places, then move one of them back. The last piece is a decision."
+
+[[lesson.step]]
+kind = "ask"
+say = '''`[->+<]` moves a value. You want it in the second box *and* still in the first. What is the way?'''
+[[lesson.step.options]]
+text = "Use + without the -"
+reply = "Then the first box never changes, and the loop asks it forever. You have to use it up."
+[[lesson.step.options]]
+text = "Move it to two boxes at once, then move one of them back"
+reply = "Yes. You cannot look without destroying, so you destroy it into *two* copies, and return one."
+right = true
+[[lesson.step.options]]
+text = "It is impossible"
+reply = "One round takes 1 and gives 1. In the multiplication, did you not give more than you took? What if you give to two boxes?"
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Read one character. Copy it from the first box to the second, with the third as a helper. At the end, print the second box, and then the *first*.
+
+To make sure that nobody cheats, `.` twice in a row on one box is locked.'''
+solution = ''',[->+>+<<]>>[-<<+>>]<.<.'''
+forbid = [".."]
+hints = ["First loop: take one, give one to the second, give one to the third, walk home.", "Second loop: from the third box, back to the first.", "`[->+>+<<]>>[-<<+>>]` and now your finger is on the third box."]
+after = '''That was `b = a`. Two loops and a spare box, for what other languages do with one sign. Now you know what the sign was hiding.'''
+[[lesson.step.tests]]
+in = "x"
+out = "xx"
+[[lesson.step.tests]]
+in = "Q"
+out = "QQ"
+
+[[lesson.step]]
+kind = "predict"
+say = '''A decision: do something only if a box is not zero. You know a loop that runs *while* it is not zero. What must the box hold at the end of the first round, so that there is no second? Write the number.'''
+answers = ["0", "zero"]
+after = '''An `if` is a loop that empties its own question: `[ do it [-] ]`. It runs once or not at all.'''
+hints = ["When does `]` let you go on?"]
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Read one digit. If it is `0`, print nothing. For anything else, print that digit *once*.
+
+`0` is 48 as a character. So take away 48, ask, and put it back before printing. 50 symbols at most.'''
+solution = ''',>++++++[-<-------->]<[>++++++[-<++++++++>]<.[-]]'''
+limit = 50
+hints = ["48 is 6 times 8. Take it away with a counter in the second box.", "Now the first box is zero only for the digit 0. Ask it with `[`.", "Inside: add 48 again the same way, print, and then empty the box so that the loop ends."]
+after = '''Input, arithmetic, condition, output, in one line that looks like static. And you can read it.'''
+[[lesson.step.tests]]
+in = "0"
+out = ""
+[[lesson.step.tests]]
+in = "7"
+out = "7"
+[[lesson.step.tests]]
+in = "1"
+out = "1"
+
+[[lesson.step]]
+kind = "define"
+term = "Destructive read"
+formal = '''An access in which observing a value also erases it, so that keeping it requires writing it back.'''
+plain = '''Looking costs you the thing. It is no joke of this language: the DRAM in your computer works like that, and writes every row back after reading it.'''
+show = '''a 0 0     0 a a     a a 0'''
+
+[[lesson]]
+id = "surgery"
+title = "Brain surgery"
+question = "Can you add two numbers typed by a human?"
+outro = '''Eight symbols, and you made arithmetic, copies, conditions and text. Everything a computer does is this, with better names.
+
+One thing never changed though: your code ran from left to right. Who said that it must?'''
+
+[[lesson.step]]
+kind = "ask"
+say = '''The input is two digits, like `34`, and you should print their sum, `7`. You read them as characters: 51 and 52. Together that is 103. What must you take away, so that the result is the *character* 7, which is 55?'''
+[[lesson.step.options]]
+text = "96, which is 48 twice"
+reply = "Then you have the number 7. But to print it you need its character, and that is 48 higher."
+[[lesson.step.options]]
+text = "48, only once"
+reply = "Right. Both digits carry 48 extra, and the answer should carry it once. So remove one."
+right = true
+[[lesson.step.options]]
+text = "Nothing"
+reply = "Character 103 is a small g. Close, but no."
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''Do it. Two digits in, their sum out. The sum is never above 9.'''
+solution = ''',>,[-<+>]++++++[-<-------->]<.'''
+hints = ["Read one, step right, read the other.", "Move the second into the first. That is addition.", "The second box is now empty. Use it as a counter to take away 48."]
+after = '''Addition is moving. You saw that with the bars: `||+|||`. Different world, same idea.'''
+[[lesson.step.tests]]
+in = "34"
+out = "7"
+[[lesson.step.tests]]
+in = "00"
+out = "0"
+[[lesson.step.tests]]
+in = "81"
+out = "9"
+
+[[lesson.step]]
+kind = "code"
+lang = "brainfuck"
+say = '''The last operation. Read one digit from 1 to 9, and print that many stars. A star is 42.'''
+solution = ''',>++++++[-<-------->]>++++++[-<+++++++>]<<[->.<]'''
+hints = ["You need two things: the count in one box, and 42 in another.", "First make a number of the digit: take away 48.", "Then build 42 beside it, 6 times 7. And last: while there is a count, take one and print a star."]
+after = '''The patient is awake, and asks for a harder language.'''
+[[lesson.step.tests]]
+in = "3"
+out = "***"
+[[lesson.step.tests]]
+in = "1"
+out = "*"
+[[lesson.step.tests]]
+in = "9"
+out = "*********"
+
+[[lesson.step]]
+kind = "define"
+term = "Turing tarpit"
+formal = '''Alan Perlis, 1982: beware of the Turing tarpit, in which everything is possible but nothing of interest is easy.'''
+plain = '''A language that can do everything and helps you with nothing. You are walking through one on purpose, because here nothing is hidden from you.'''
+show = '''possible   everything
+easy       nothing'''
