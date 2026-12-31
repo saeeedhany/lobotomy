@@ -286,7 +286,7 @@ pub fn judge(step: &Step, answer: &str) -> Verdict {
         Kind::Replace => judge_replace(step, answer),
         Kind::Code => judge_code(step, answer),
         Kind::Predict => judge_predict(step, answer),
-        Kind::Ask | Kind::Define => right(step),
+        Kind::Ask | Kind::Define | Kind::Watch => right(step),
     }
 }
 
@@ -320,6 +320,29 @@ mod tests {
                                 && !step.plain.is_empty(),
                             "definition is not whole".into(),
                         ),
+                        Kind::Watch => {
+                            check(!step.say.is_empty(), "nothing to say".into());
+                            if let Some(demo) = &step.demo {
+                                let run = lang::run(demo.lang, &demo.program, &demo.input);
+                                check(run.steps > 1, "nothing moves".into());
+                                check(
+                                    demo.loose || run.end == End::Done,
+                                    format!("demo ends with {:?}", run.end),
+                                );
+                            } else if !step.command.is_empty() {
+                                let out = pattern::swap(&step.command, &step.text);
+                                check(
+                                    out.as_ref().is_ok_and(|out| *out != step.text),
+                                    format!("command gives {out:?}"),
+                                );
+                            } else {
+                                let hits = pattern::spans(&step.pattern, &step.text);
+                                check(
+                                    hits.as_ref().is_ok_and(|hits| !hits.is_empty()),
+                                    format!("pattern gives {hits:?}"),
+                                );
+                            }
+                        }
                         Kind::Predict => {
                             check(!step.answers.is_empty(), "no answer".into());
                             if let Some(demo) = &step.demo
@@ -336,6 +359,7 @@ mod tests {
                             let verdict = judge(step, &step.solution);
                             check(verdict.right, format!("solution fails: {}", verdict.reply));
                             check(!step.hints.is_empty(), "no hints".into());
+                            check(!step.task.is_empty(), "no task".into());
                         }
                     }
                     if step.kind == Kind::Regex {
@@ -354,6 +378,16 @@ mod tests {
             }
         }
         assert!(trouble.is_empty(), "\n{}", trouble.join("\n"));
+    }
+
+    #[test]
+    fn every_lesson_shows_before_it_asks() {
+        for track in content::load() {
+            for lesson in &track.lessons {
+                assert_eq!(lesson.steps[0].kind, Kind::Watch, "{}", lesson.id);
+                assert!(!lesson.tools.is_empty(), "{}", lesson.id);
+            }
+        }
     }
 
     #[test]

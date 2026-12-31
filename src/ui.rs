@@ -1,10 +1,11 @@
 use crate::app::{App, FULL, MENU, Play, Screen, Tape, Voice};
 use crate::art;
-use crate::content::{Kind, Lang, Step};
+use crate::content::{Kind, Lang, Step, Tool};
 use crate::editor::Editor;
+use crate::explain;
 use crate::judge;
 use crate::lang::{End, Run, Shot};
-use crate::pattern::{self, Span as Hit};
+use crate::pattern::{self, Span as Hit, Try};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -456,7 +457,17 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         }
         None => left.push(Span::styled("Shock therapy", bold(color))),
     }
-    frame.render_widget(Line::from(left), head);
+    left.push(Span::raw("   "));
+    left.push(Span::styled(
+        match step.kind {
+            Kind::Watch => " watch ",
+            Kind::Predict => " predict ",
+            Kind::Ask => " think ",
+            Kind::Define => " new word ",
+            Kind::Regex | Kind::Replace | Kind::Code => " your turn ",
+        },
+        Style::new().fg(BG).bg(color).add_modifier(Modifier::BOLD),
+    ));
     let mut right = Vec::new();
     for at in 0..play.steps.len() {
         right.push(Span::styled(
@@ -473,7 +484,17 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     let hurt = play.hurt > 0 && play.hurt / 2 % 2 == 0;
     right.extend(dots(play.cells, if hurt { BLOOD } else { FLESH }));
     right.push(Span::styled(" cells  ", fg(DIM)));
-    frame.render_widget(Line::from(right).right_aligned(), head);
+    let right = Line::from(right);
+    let room = usize::from(head.width).saturating_sub(right.width() + 1);
+    let mut left = Line::from(left);
+    if left.width() > room && play.place.is_some() {
+        left.spans.drain(1..3);
+    }
+    if left.width() > room {
+        left.spans.truncate(left.spans.len() - 2);
+    }
+    frame.render_widget(left, head);
+    frame.render_widget(right.right_aligned(), head);
 
     if step.kind == Kind::Define {
         definition(frame, step, main, color);
@@ -496,8 +517,46 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             Layout::vertical([Constraint::Percentage(44), Constraint::Percentage(56)]).areas(main);
         (a, b)
     };
-    conversation(frame, play, talk, color);
+    let tools = &app.tracks[play.home().0].lessons[play.home().1].tools;
+    let talk = if wide && talk.height >= 26 && step.kind != Kind::Ask {
+        let lines = tool_lines(tools.iter(), talk.width - 4, color);
+        let height = (lines.len() as u16 + 2).min(talk.height / 2);
+        let [talk, box_at] =
+            Layout::vertical([Constraint::Fill(1), Constraint::Length(height)]).areas(talk);
+        let inner = boxed(frame, box_at, "your tools", EDGE);
+        frame.render_widget(Paragraph::new(lines), inner);
+        talk
+    } else {
+        talk
+    };
+    let pinned = !step.task.is_empty() && work.height >= 24;
+    let used = conversation(frame, play, talk, color, !pinned);
+    let spare = talk.height.saturating_sub(used + 4);
+    if wide && spare >= 12 {
+        let height = spare.min(18);
+        let hole = Rect::new(
+            talk.x + 1,
+            talk.bottom() - 1 - height,
+            talk.width - 2,
+            height,
+        );
+        let brain = center(hole, height * 5 / 2, height);
+        art::brain(frame.buffer_mut(), brain, app.tick, &rewired(app));
+    }
+    let work = if pinned {
+        let lines = rich(&step.task, work.width.saturating_sub(4), fg(TEXT), color);
+        let height = lines.len() as u16 + 2;
+        let [top, rest] =
+            Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(work);
+        let edge = if play.solved { GOOD } else { GOLD };
+        let inner = boxed(frame, top, "your job", edge);
+        frame.render_widget(Paragraph::new(lines), inner);
+        rest
+    } else {
+        work
+    };
     match step.kind {
+        Kind::Watch => watch(frame, play, work, color),
         Kind::Ask => ask(frame, play, work, color),
         Kind::Predict => predict(frame, play, work, color),
         Kind::Regex => regex(frame, play, work, color),
@@ -507,7 +566,9 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     }
 
     let mut hints: Vec<(&str, &str)> = Vec::new();
-    if play.solved {
+    if step.kind == Kind::Watch && play.tape.fresh() {
+        hints.push(("enter", "play"));
+    } else if play.solved {
         hints.push(("enter", "go on"));
     } else if step.kind == Kind::Ask {
         hints.extend([("↑ ↓", "choose"), ("enter", "say it")]);
@@ -517,18 +578,242 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         } else {
             ("enter", "check")
         });
-        hints.push(("tab", "hint, costs a cell"));
+        hints.push(if play.hints == 0 {
+            ("tab", "free hint")
+        } else {
+            ("tab", "hint, 1 cell")
+        });
     }
     if play.tape.watch {
         hints.extend([("← →", "step"), ("space", "play")]);
+    } else if step.kind == Kind::Code && !play.solved {
+        hints.push(("ctrl t", "try it, free"));
     } else if play.tape.run.is_some() {
         hints.push(("ctrl t", "walk through"));
+    } else if matches!(step.kind, Kind::Regex | Kind::Replace) {
+        hints.push(("ctrl t", "watch it"));
     }
+    hints.push(("F1", "tools"));
     hints.push(("esc", "leave"));
     keys(frame, foot, color, &hints);
+    if let Some(at) = play.book {
+        book(frame, &app.tools(play.home()), body, at, color);
+    }
 }
 
-fn conversation(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
+fn tool_lines<'a>(
+    tools: impl Iterator<Item = &'a Tool> + Clone,
+    width: u16,
+    color: Color,
+) -> Vec<Line<'static>> {
+    let column = tools
+        .clone()
+        .map(|t| t.sign.chars().count())
+        .max()
+        .unwrap_or(0)
+        + 2;
+    let mut lines = Vec::new();
+    for tool in tools {
+        let text = if tool.eg.is_empty() {
+            tool.means.clone()
+        } else {
+            format!("{}. {}", tool.means, tool.eg)
+        };
+        let room = width.saturating_sub(column as u16);
+        for (at, mut line) in rich(&text, room, fg(DIM), TEXT).into_iter().enumerate() {
+            let sign = if at == 0 { tool.sign.as_str() } else { "" };
+            line.spans
+                .insert(0, Span::styled(format!("{sign:<column$}"), bold(color)));
+            lines.push(line);
+        }
+    }
+    lines
+}
+
+fn book(frame: &mut Frame, tools: &[&Tool], body: Rect, at: usize, color: Color) {
+    let width = 90.min(body.width - 4);
+    let lines = tool_lines(tools.iter().copied(), width - 4, color);
+    let area = center(body, width, (lines.len() as u16 + 2).min(body.height - 2));
+    frame.render_widget(ratatui::widgets::Clear, area);
+    frame.render_widget(Block::new().style(Style::new().bg(BG)), area);
+    let inner = boxed(
+        frame,
+        area,
+        "everything you have so far, newest first   ↑ ↓ scroll",
+        color,
+    );
+    let most = (lines.len() as u16).saturating_sub(inner.height);
+    let scroll = (at.min(usize::from(u16::MAX)) as u16).min(most);
+    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), inner);
+}
+
+fn reading(frame: &mut Frame, pattern: &str, area: Rect) {
+    let rows = explain::read_pattern(pattern);
+    if rows.is_empty() || area.height < 3 {
+        return;
+    }
+    let height = (rows.len() as u16 + 2).min(area.height);
+    let area = Rect { height, ..area };
+    let inner = boxed(frame, area, "in plain words, this pattern says", EDGE);
+    let column = rows
+        .iter()
+        .map(|row| row.depth * 2 + row.piece.chars().count())
+        .max()
+        .unwrap_or(0)
+        .min(24)
+        + 3;
+    let mut lines: Vec<Line> = rows
+        .iter()
+        .map(|row| {
+            let piece = format!("{}{}", "  ".repeat(row.depth), row.piece.replace(' ', "␣"));
+            let mut line = Line::from(Span::styled(format!("{piece:<column$}"), bold(GOLD)));
+            line.spans.extend(
+                rich(&row.means, u16::MAX, fg(TEXT), TEXT)
+                    .into_iter()
+                    .flat_map(|line| line.spans),
+            );
+            line
+        })
+        .collect();
+    let room = usize::from(inner.height);
+    if lines.len() > room && room > 1 {
+        let left = lines.len() - room + 1;
+        lines.truncate(room - 1);
+        lines.push(Line::styled(format!("and {left} more"), fg(DIM)));
+    }
+    frame.render_widget(Paragraph::new(lines), inner);
+}
+
+fn walk_words(text: &str, tries: &[Try], now: usize) -> Line<'static> {
+    let Some((at, end)) = tries.get(now) else {
+        let hits = tries.iter().filter(|t| t.1.is_some()).count();
+        let what = if hits == 1 { "match" } else { "matches" };
+        return Line::styled(format!("the end of the text: {hits} {what}"), bold(TEXT));
+    };
+    let letter = text[*at..].chars().next().unwrap_or(' ');
+    let letter = if letter == ' ' {
+        "a space".to_string()
+    } else {
+        letter.to_string()
+    };
+    match end {
+        None => Line::from(vec![
+            Span::styled("standing at ", fg(DIM)),
+            Span::styled(letter, bold(GOLD)),
+            Span::styled(": it does not fit here, step right", fg(DIM)),
+        ]),
+        Some(end) if end == at => Line::from(vec![
+            Span::styled("just before ", fg(DIM)),
+            Span::styled(letter, bold(GOLD)),
+            Span::styled(": it fits, and takes no letters", fg(GOOD)),
+        ]),
+        Some(end) => Line::from(vec![
+            Span::styled("standing at ", fg(DIM)),
+            Span::styled(letter, bold(GOLD)),
+            Span::styled(": it fits, and takes ", fg(DIM)),
+            Span::styled(text[*at..*end].to_string(), bold(GOOD)),
+        ]),
+    }
+}
+
+fn walk_page(text: &str, tries: &[Try], now: usize) -> Vec<Line<'static>> {
+    let mut lines = Vec::new();
+    let mut base = 0;
+    let here = tries.get(now);
+    for (row, line) in text.split('\n').enumerate() {
+        let mut letters = Vec::new();
+        for (offset, c) in line.char_indices() {
+            let at = base + offset;
+            let inside = |t: &&Try| t.1.is_some_and(|end| t.0 <= at && at < end);
+            let past = tries.iter().take(now + 1).position(|t| inside(&t));
+            let style = if let Some(n) = past {
+                let tint = if n % 2 == 0 { GOOD } else { GOOD_DARK };
+                Style::new().fg(BG).bg(tint).add_modifier(Modifier::BOLD)
+            } else if here.is_some_and(|t| t.0 == at) {
+                marker()
+            } else if here.is_none_or(|t| at < t.0) {
+                fg(DIM)
+            } else {
+                fg(TEXT)
+            };
+            letters.push((c, style));
+        }
+        let mut out = pack(&letters);
+        out.spans
+            .insert(0, Span::styled(format!("{:>2}  ", row + 1), fg(EDGE)));
+        lines.push(out);
+        base += line.len() + 1;
+    }
+    lines
+}
+
+fn search_view(frame: &mut Frame, tape: &Tape, text: &str, area: Rect, color: Color) -> Rect {
+    let mut lines = walk_page(text, &tape.tries, tape.shot);
+    lines.push(Line::raw(""));
+    lines.push(walk_words(text, &tape.tries, tape.shot));
+    let height = (lines.len() as u16 + 2).min(area.height.saturating_sub(3));
+    let [top, rest] =
+        Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(area);
+    let title = format!(
+        "{}  the search, step {} of {}",
+        if tape.playing { "▶" } else { "‖" },
+        tape.shot,
+        tape.last()
+    );
+    let inner = boxed(frame, top, &title, color);
+    if lines.len() > usize::from(inner.height) {
+        lines.retain(|line| line.width() > 0);
+    }
+    frame.render_widget(Paragraph::new(lines), inner);
+    rest
+}
+
+fn watch(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
+    let step = play.step();
+    if let Some(demo) = &step.demo {
+        let fed = matches!(demo.lang, Lang::Brainfuck | Lang::Befunge) && !demo.input.is_empty();
+        let [top, rest] = Layout::vertical([
+            Constraint::Length(if fed { 1 } else { 0 }),
+            Constraint::Fill(1),
+        ])
+        .areas(area);
+        if fed {
+            let line = Line::from(vec![
+                Span::styled("  the input is ", fg(DIM)),
+                Span::styled(demo.input.clone(), bold(GOLD)),
+            ]);
+            frame.render_widget(line, top);
+        }
+        tape(frame, &play.tape, rest, color);
+        return;
+    }
+    let rest = search_view(frame, &play.tape, &step.text, area, color);
+    let swap = pattern::parse_swap(&step.command).ok();
+    let (title, shown) = match &swap {
+        Some(_) => ("the command", &step.command),
+        None => ("the pattern", &step.pattern),
+    };
+    let [entry, rest] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1)]).areas(rest);
+    let inner = boxed(frame, entry, title, EDGE);
+    frame.render_widget(Line::styled(shown.clone(), bold(GOLD)), inner);
+    let Some(swap) = swap else {
+        reading(frame, &step.pattern, rest);
+        return;
+    };
+    let after = if play.tape.shot == play.tape.last() {
+        pattern::apply(&swap, &step.text).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let height = (step.text.lines().count() as u16 + 2).min(rest.height);
+    let [result, rest] =
+        Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(rest);
+    let inner = boxed(frame, result, "the text after it", EDGE);
+    frame.render_widget(Paragraph::new(plain(&after, bold(GOOD))), inner);
+    reading(frame, &swap.pattern, rest);
+}
+
+fn conversation(frame: &mut Frame, play: &Play, area: Rect, color: Color, job: bool) -> u16 {
     let inner = boxed(frame, area, "the doctor", EDGE);
     let mut lines: Vec<Line> = Vec::new();
     for (at, (voice, text)) in play.log.iter().enumerate() {
@@ -569,6 +854,12 @@ fn conversation(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         part.extend(body);
         if *voice == Voice::Doctor {
             lines.extend(part);
+            let task = &play.step().task;
+            if job && at == 0 && !task.is_empty() {
+                lines.push(Line::raw(""));
+                lines.push(Line::styled("your job", bold(GOLD)));
+                lines.extend(rich(task, width, fg(TEXT), color));
+            }
         } else {
             for mut line in part {
                 line.spans.insert(0, Span::styled("▎ ", fg(tint)));
@@ -576,8 +867,22 @@ fn conversation(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
             }
         }
     }
-    let scroll = (lines.len() as u16).saturating_sub(inner.height);
-    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), inner);
+    let lines_used = lines.len() as u16;
+    let most = lines.len().saturating_sub(inner.height.into());
+    let auto = if play.log.len() == 1 { 0 } else { most };
+    let scroll = play.scroll.unwrap_or(auto).min(most);
+    play.seen.set((scroll, most));
+    frame.render_widget(Paragraph::new(lines).scroll((scroll as u16, 0)), inner);
+    if most > 0 && area.height > 2 {
+        let text = match (scroll > 0, scroll < most) {
+            (true, true) => " ↑ ↓ more: pgup, pgdn ",
+            (true, false) => " ↑ more: pgup ",
+            _ => " ↓ more: pgdn ",
+        };
+        let row = Rect::new(area.x + 2, area.bottom() - 1, area.width - 4, 1);
+        frame.render_widget(Line::styled(text, bold(GOLD)).right_aligned(), row);
+    }
+    lines_used
 }
 
 fn definition(frame: &mut Frame, step: &Step, area: Rect, color: Color) {
@@ -766,15 +1071,25 @@ fn regex(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
     let pattern = play.editor.text();
     let result = pattern::spans(&pattern, &text);
     let got = result.clone().unwrap_or_default();
-    let height = (text.split('\n').count() as u16 + 2).min(area.height.saturating_sub(5));
-    let [top, entry, status] = Layout::vertical([
-        Constraint::Length(height),
+    let area = if play.tape.watch {
+        search_view(frame, &play.tape, &text, area, color)
+    } else {
+        let height = (text.split('\n').count() as u16 + 2).min(area.height.saturating_sub(5));
+        let [top, rest] =
+            Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(area);
+        let inner = boxed(frame, top, "the page", EDGE);
+        frame.render_widget(Paragraph::new(page(&text, &got, Some(&want))), inner);
+        rest
+    };
+    let [entry, status, below] = Layout::vertical([
         Constraint::Length(3),
+        Constraint::Length(4),
         Constraint::Fill(1),
     ])
     .areas(area);
-    let inner = boxed(frame, top, "the page", EDGE);
-    frame.render_widget(Paragraph::new(page(&text, &got, Some(&want))), inner);
+    if result.is_ok() {
+        reading(frame, &pattern, below);
+    }
 
     let caught = want.iter().filter(|w| got.contains(w)).count();
     let extra = got.iter().filter(|g| !want.contains(g)).count();
@@ -861,15 +1176,27 @@ fn replace(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         lines.push(Line::raw(""));
     }
     lines.pop();
-    let height = (lines.len() as u16 + 2).min(area.height.saturating_sub(4));
-    let [top, entry, status] = Layout::vertical([
-        Constraint::Length(height),
+    let area = if play.tape.watch {
+        search_view(frame, &play.tape, &text, area, color)
+    } else {
+        let height = (lines.len() as u16 + 2).min(area.height.saturating_sub(4));
+        let [top, rest] =
+            Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(area);
+        let inner = boxed(frame, top, "the page", EDGE);
+        frame.render_widget(Paragraph::new(lines), inner);
+        rest
+    };
+    let [entry, status, below] = Layout::vertical([
         Constraint::Length(3),
+        Constraint::Length(2),
         Constraint::Fill(1),
     ])
     .areas(area);
-    let inner = boxed(frame, top, "the page", EDGE);
-    frame.render_widget(Paragraph::new(lines), inner);
+    if let Ok(swap) = pattern::parse_swap(&command)
+        && mine.is_ok()
+    {
+        reading(frame, &swap.pattern, below);
+    }
     let edge = if mine.as_ref() == Ok(&goal) {
         GOOD
     } else {
@@ -1022,13 +1349,22 @@ fn tape(frame: &mut Frame, tape: &Tape, area: Rect, color: Color) {
     );
     let edge = if tape.watch { color } else { EDGE };
     let inner = boxed(frame, area, &title, edge);
+    let words = if inner.height >= 6 { 2 } else { 0 };
+    let [says, view] =
+        Layout::vertical([Constraint::Length(words), Constraint::Fill(1)]).areas(inner);
+    let told = match (&run.end, tape.shot == last) {
+        (End::Broken(why), true) => why.clone(),
+        _ => explain::narrate(run, tape.shot),
+    };
+    let told = rich(&told, says.width, bold(TEXT), GOLD);
+    frame.render_widget(Paragraph::new(told), says);
     let lines = match run.lang {
-        Lang::Brainfuck => brainfuck_view(run, shot, inner),
+        Lang::Brainfuck => brainfuck_view(run, shot, view),
         Lang::Befunge => befunge_view(shot),
         Lang::Machine => machine_view(run, shot),
-        Lang::Markov | Lang::Ski => text_view(run, tape.shot, inner),
+        Lang::Markov | Lang::Ski => text_view(run, tape.shot, view),
     };
-    frame.render_widget(Paragraph::new(lines), inner);
+    frame.render_widget(Paragraph::new(lines), view);
 }
 
 fn visible(byte: u8) -> String {
@@ -1449,6 +1785,14 @@ fn lab(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         );
         match result {
             Ok(got) => {
+                let pattern = lab.program.text();
+                let rows = explain::read_pattern(&pattern).len() as u16 + 2;
+                let [view, says] = Layout::vertical([
+                    Constraint::Fill(1),
+                    Constraint::Length(rows.min(view.height / 2)),
+                ])
+                .areas(view);
+                reading(frame, &pattern, says);
                 let inner = boxed(frame, view, &format!("{} matches", got.len()), EDGE);
                 frame.render_widget(Paragraph::new(page(&text, &got, None)), inner);
             }
@@ -1628,10 +1972,56 @@ mod tests {
         }
     }
 
+    fn to_work(app: &mut App) {
+        while app.play.as_ref().unwrap().solved {
+            press(app, KeyCode::Enter);
+        }
+    }
+
+    #[test]
+    fn the_search_can_be_watched_and_tools_opened() {
+        let mut app = App::new(Save::default());
+        app.start(0, 0);
+        assert!(app.play.as_ref().unwrap().tape.watch);
+        to_work(&mut app);
+        press(&mut app, KeyCode::Char('a'));
+        ctrl(&mut app, 't');
+        assert!(app.play.as_ref().unwrap().tape.watch);
+        press(&mut app, KeyCode::Right);
+        press(&mut app, KeyCode::PageDown);
+        press(&mut app, KeyCode::F(1));
+        assert!(app.play.as_ref().unwrap().book.is_some());
+        press(&mut app, KeyCode::Down);
+        press(&mut app, KeyCode::Esc);
+        assert!(app.play.as_ref().unwrap().book.is_none());
+        press(&mut app, KeyCode::Esc);
+        assert!(!app.play.as_ref().unwrap().tape.watch);
+        assert_eq!(app.screen, Screen::Lesson);
+    }
+
+    #[test]
+    fn a_trial_run_and_the_first_hint_are_free() {
+        let mut app = App::new(Save::default());
+        app.start(3, 1);
+        while app.play.as_ref().unwrap().step().kind != Kind::Code {
+            app.play.as_mut().unwrap().solved = true;
+            press(&mut app, KeyCode::Enter);
+        }
+        press(&mut app, KeyCode::Char('.'));
+        ctrl(&mut app, 't');
+        press(&mut app, KeyCode::Tab);
+        let play = app.play.as_ref().unwrap();
+        assert!(play.tape.watch && !play.solved);
+        assert_eq!(play.cells, FULL);
+        press(&mut app, KeyCode::Tab);
+        assert_eq!(app.play.as_ref().unwrap().cells, FULL - 1);
+    }
+
     #[test]
     fn mistakes_end_in_a_blackout_and_a_fresh_start() {
         let mut app = App::new(Save::default());
         press(&mut app, KeyCode::Enter);
+        to_work(&mut app);
         for _ in 0..FULL {
             assert_eq!(app.screen, Screen::Lesson);
             press(&mut app, KeyCode::Char('z'));
@@ -1647,6 +2037,7 @@ mod tests {
     fn hints_never_kill() {
         let mut app = App::new(Save::default());
         app.start(0, 0);
+        to_work(&mut app);
         app.play.as_mut().unwrap().cells = 1;
         for _ in 0..6 {
             press(&mut app, KeyCode::Tab);
@@ -1681,7 +2072,14 @@ mod tests {
         for track in content::load() {
             for lesson in &track.lessons {
                 for step in &lesson.steps {
-                    let mut all = vec![&step.say, &step.after, &step.formal, &step.plain];
+                    let mut all = vec![
+                        &step.say,
+                        &step.task,
+                        &step.after,
+                        &step.formal,
+                        &step.plain,
+                    ];
+                    all.extend(lesson.tools.iter().flat_map(|t| [&t.means, &t.eg]));
                     all.extend(&step.hints);
                     all.extend(step.options.iter().flat_map(|o| [&o.text, &o.reply]));
                     all.extend(step.traps.iter().map(|t| &t.reply));

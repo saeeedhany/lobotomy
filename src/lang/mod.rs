@@ -20,6 +20,7 @@ pub struct Shot {
     pub states: Vec<String>,
     pub text: String,
     pub out: String,
+    pub quoting: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +39,10 @@ pub struct Run {
     pub out: String,
     pub end: End,
     pub steps: usize,
+}
+
+pub fn ski_actor(text: &str) -> Option<char> {
+    ski::actor(text)
 }
 
 pub fn run(lang: Lang, program: &str, input: &str) -> Run {

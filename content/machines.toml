@@ -8,6 +8,26 @@ id = "state"
 title = "A machine that only stands"
 question = "What is the least a machine needs, to answer yes or no?"
 outro = "You can build a machine that says yes. What does a machine do with a letter it does not expect?"
+tools = [
+  { sign = "start S", means = "begin in state S", eg = "`start off`" },
+  { sign = "accept S", means = "ending in S means yes", eg = "`accept on`" },
+  { sign = "S x T", means = "in S, when you read x, go to T", eg = "`off p on`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A machine here is only a few places to stand, called *states*. It reads a text, one letter at a time, and each letter tells it where to go next.
+
+This one is a lamp with a button. `p` means press. `off p on` reads as: when you are in off and read a p, go to on.
+
+Watch it read three presses. When the text is over, it says yes if it stands in the accept state.'''
+[lesson.step.demo]
+lang = "machine"
+program = '''start off
+accept on
+off p on
+on p off'''
+input = "ppp"
 
 [[lesson.step]]
 kind = "ask"
@@ -65,6 +85,7 @@ reply = "Try `11`. It ends in 1. Where does the machine stand?"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write four lines, one for each arrow: from `no` on 0, from `no` on 1, from `yes` on 0, from `yes` on 1. Each reads: from, symbol, to.'''
 lang = "machine"
 say = '''Your turn. Build a machine that says yes when the text *ends in 1*. The only symbols are 0 and 1.
 
@@ -112,6 +133,24 @@ id = "trap"
 title = "No way back"
 question = "How does a machine say: this can never be right again?"
 outro = "Every machine so far knew exactly where to go. What if it did not have to choose?"
+tools = [
+  { sign = "start S", means = "begin in state S", eg = "`start off`" },
+  { sign = "accept S", means = "ending in S means yes", eg = "`accept on`" },
+  { sign = "S x T", means = "in S, when you read x, go to T", eg = "`off p on`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Not every letter needs an arrow. If the machine reads a letter with no arrow from where it stands, it is lost, and the answer is no.
+
+This machine accepts only the word `no`. Watch it read `not`. It goes well until the t.'''
+[lesson.step.demo]
+lang = "machine"
+program = '''start a
+accept c
+a n b
+b o c'''
+input = "not"
 
 [[lesson.step]]
 kind = "predict"
@@ -138,6 +177,7 @@ input = "abb"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write three arrows for `ab*c`: one for a, one for b that goes back to the same state, and one for c.'''
 lang = "machine"
 say = '''Build the machine for `ab*c`: one a, any number of b, one c, and nothing after that.'''
 starter = '''start s
@@ -168,6 +208,7 @@ out = "no"
 
 [[lesson.step]]
 kind = "code"
+task = '''Use two states: one for all is well, one for the last letter was a b. Give the second one no arrow for b. Both may end the text, so accept both.'''
 lang = "machine"
 say = '''Accept texts of a and b that *never* have two b in a row.'''
 solution = '''start ok
@@ -209,6 +250,27 @@ id = "many"
 title = "Standing in two places"
 question = "What if a machine could take both roads?"
 outro = "Stars are loops, sequences are chains, and `|` is a fork. Do you feel where this is going?"
+tools = [
+  { sign = "start S", means = "begin in state S", eg = "`start off`" },
+  { sign = "accept S", means = "ending in S means yes", eg = "`accept on`" },
+  { sign = "S x T", means = "in S, when you read x, go to T", eg = "`off p on`" },
+  { sign = ".", means = "any symbol", eg = "`s . s`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''One state may have *two* arrows for the same letter. Then the machine takes both, and stands in two places at once.
+
+This one accepts texts that end in `x`. At every x, it goes to `end` and also stays in `s`, because it cannot know if this x is the last one.
+
+Watch the green names: sometimes there are two.'''
+[lesson.step.demo]
+lang = "machine"
+program = '''start s
+accept end
+s . s
+s x end'''
+input = "axx"
 
 [[lesson.step]]
 kind = "ask"
@@ -249,6 +311,7 @@ loose = true
 
 [[lesson.step]]
 kind = "code"
+task = '''Add four arrows: a chain that reads a, b, a from `s` to `end`, and one line that keeps `end` in `end` for any symbol.'''
 lang = "machine"
 say = '''Use the crowd. Accept texts that *contain* `aba` somewhere. Letters are a and b.'''
 starter = '''start s
@@ -304,6 +367,27 @@ id = "kleene"
 title = "The same thing twice"
 question = "Is there a regex for every machine?"
 outro = "Regex and machines are the same thing. So whatever a machine cannot do, no regex can do. And a machine has a very clear weakness."
+tools = [
+  { sign = "start S", means = "begin in state S", eg = "`start off`" },
+  { sign = "accept S", means = "ending in S means yes", eg = "`accept on`" },
+  { sign = "S x T", means = "in S, when you read x, go to T", eg = "`off p on`" },
+  { sign = "chain", means = "one arrow after another is `ab`", eg = "" },
+  { sign = "loop", means = "an arrow back to itself is `a*`", eg = "" },
+  { sign = "fork", means = "two arrows out is `a|b`", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Every machine can be written as a regex, and every regex as a machine. The shapes match.
+
+Watch this one, and say the regex to yourself. `s a s` is a loop, so that is `a*`. Then `s b end` is one b. Together: `a*b`.'''
+[lesson.step.demo]
+lang = "machine"
+program = '''start s
+accept end
+s a s
+s b end'''
+input = "aab"
 
 [[lesson.step]]
 kind = "ask"
@@ -318,6 +402,7 @@ reply = "One after the other means *and then*. What does *or* look like, when yo
 
 [[lesson.step]]
 kind = "regex"
+task = '''Write the regex for the machine in the text. A loop on a, then at least one b. Add `^` and `$`.'''
 say = '''Now go the other way. Read this machine, and write it as a regex that matches the whole line.
 
 start s, accept end
@@ -337,6 +422,7 @@ after = '''A picture became a line of text. This works for every machine without
 
 [[lesson.step]]
 kind = "code"
+task = '''Build the machine for one or more `ab`. First a chain for one ab, then an arrow that starts it again.'''
 lang = "machine"
 say = '''And once more in the other direction. Build the machine for `(ab)+`.'''
 solution = '''start s
@@ -378,9 +464,28 @@ question = "Why can nobody write a regex for balanced brackets?"
 outro = '''The machine reads, moves on, and never writes anything down. That is its whole tragedy.
 
 So let it write. In the next world, you change the text itself.'''
+tools = [
+  { sign = "start S", means = "begin in state S", eg = "`start off`" },
+  { sign = "accept S", means = "ending in S means yes", eg = "`accept on`" },
+  { sign = "S x T", means = "in S, when you read x, go to T", eg = "`off p on`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A machine has no notebook. It knows only one thing: where it stands.
+
+This one can count to two, because it has one state for each number: zero, one, two. Watch it count the a. Then it reads a third a, and there is no state left for three.'''
+[lesson.step.demo]
+lang = "machine"
+program = '''start zero
+accept two
+zero a one
+one a two'''
+input = "aaa"
 
 [[lesson.step]]
 kind = "code"
+task = '''Accept only `ab` and `aabb`. After one a, a b ends it. After two a, you need two more b. Use a new state for each number.'''
 lang = "machine"
 say = '''Warm up. Accept some a, followed by the *same number* of b. But only for one or two of them: `ab` and `aabb`.'''
 solution = '''start s
@@ -444,6 +549,25 @@ id = "three"
 title = "Divide without numbers"
 question = "How much can you do with no memory at all?"
 outro = "You divided a number of any size by three, with three places to stand. Now, let us give the machine a pencil."
+tools = [
+  { sign = "start S", means = "begin in state S", eg = "`start off`" },
+  { sign = "accept S", means = "ending in S means yes", eg = "`accept on`" },
+  { sign = "S x T", means = "in S, when you read x, go to T", eg = "`off p on`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A state can stand for a *fact*. This machine tells if a number of steps can be divided by three. It does not count the steps. It only remembers what is left over: 0, 1 or 2.
+
+Watch it walk in a circle. After six steps it is back at r0, so yes.'''
+[lesson.step.demo]
+lang = "machine"
+program = '''start r0
+accept r0
+r0 s r1
+r1 s r2
+r2 s r0'''
+input = "ssssss"
 
 [[lesson.step]]
 kind = "ask"
@@ -468,6 +592,7 @@ hints = ["What is left over when you take 3 from 5?"]
 
 [[lesson.step]]
 kind = "code"
+task = '''Write six arrows. From each state, for digit 0 and for digit 1: new remainder is two times the old one, plus the digit, then what is left after dividing by 3.'''
 lang = "machine"
 say = '''Build it. Say yes if the binary number can be divided by 3. Name the states after the remainder: r0, r1, r2.
 

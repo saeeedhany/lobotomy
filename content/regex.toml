@@ -8,12 +8,27 @@ id = "literal"
 title = "Say what you see"
 question = "How do you point at text?"
 outro = "You can point at text you already know. But what if you only know part of it?"
+tools = [
+  { sign = "abc", means = "exactly these letters", eg = "`dog` finds dog" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Watch before you do anything. A *pattern* is a small text that finds other text. Here the pattern is `dog`.
+
+The gold box shows where the search stands. At every place it asks one question: do the next letters fit my pattern? If not, it takes one step to the right. If they do, they turn green.
+
+Look at what happens inside `hotdog`.'''
+pattern = '''dog'''
+text = '''a dog ran
+hotdog'''
 
 [[lesson.step]]
 kind = "regex"
-say = '''Welcome. Lie down, relax, this only hurts the parts you do not need.
+task = '''Type a pattern that catches every underlined word, and nothing else.'''
+say = '''Now you. Lie down, relax, this only hurts the parts you do not need.
 
-On the right is some text. The underlined pieces are the targets. Type something that lands on them, and only on them. No rules yet. What would you try first?'''
+The underlined words are your targets. As you type, you see at once what your pattern catches.'''
 text = '''the cat sat
 a dog ran
 the cat slept'''
@@ -69,12 +84,28 @@ id = "dot"
 title = "The one that is not itself"
 question = "How do you say: something goes here, I do not care what?"
 outro = "The dot does not care at all. Usually you care a little. How do you say: one of these, but nothing else?"
+tools = [
+  { sign = ".", means = "any one character", eg = "`d.g` finds dog, dig, d9g" },
+  { sign = "\\.", means = "a real dot", eg = "`1\\.5` finds 1.5" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Sometimes you know most of a word, but not every letter. For the letter you do not know, write a dot: `.`
+
+The dot means: *exactly one character here, and I do not care which*. The pattern `d.g` reads as: a d, then anything, then a g.
+
+Watch it accept `dig` and `d9g`, and refuse `dg`, because there is nothing for the dot to stand on.'''
+pattern = '''d.g'''
+text = '''dog dig
+d9g dg'''
 
 [[lesson.step]]
 kind = "regex"
-say = '''Three targets this time, and each has a different letter in the middle. One pattern has to land on all of them.
+task = '''Catch cat, cot and cut with one pattern. Use a dot for the letter that changes.'''
+say = '''Now you. The three targets have the same first letter and the same last letter. Only the middle one changes.
 
-There is a symbol that means "any one character". It is the smallest mark on your keyboard.'''
+In the example, the dot stood in for that letter. The last two lines are there to trick you, so watch that they stay plain.'''
 text = '''cat
 cot
 cut
@@ -100,6 +131,7 @@ reply = "Would `c9t` match? Nothing told the dot about vowels. So what did the d
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch only the names with a real dot before txt. Write a real dot as `\.`'''
 say = '''Now a trap. Match the file names that really end in dot txt.'''
 text = '''a.txt
 b.txt
@@ -136,12 +168,29 @@ id = "class"
 title = "One of these"
 question = "How do you allow some characters and refuse the rest?"
 outro = "Classes choose which character. You still have no way to choose how many."
+tools = [
+  { sign = "[abc]", means = "one of these characters", eg = "`b[ae]d` finds bad, bed" },
+  { sign = "[a-f]", means = "one character from a to f", eg = "`[0-9]` finds any digit" },
+  { sign = "[^abc]", means = "one character, but none of these", eg = "`[^0-9]` finds x" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''The dot lets everything in. Often you want only a few letters.
+
+Put the letters you allow inside square brackets. `[ae]` means: *one character here, and it has to be a or e*.
+
+The pattern is `b[ae]d`. Watch it take `bad` and `bed`, and refuse `bid`.'''
+pattern = '''b[ae]d'''
+text = '''bad bed
+bid b3d'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch gray and grey, but not groy or gr4y. Only one letter changes: put the allowed ones in `[ ]`.'''
 say = '''People cannot agree on how to spell this colour. Match both real spellings, and not the broken ones.
 
-Square brackets hold a list of allowed characters, and stand for exactly one of them.'''
+Look at the four words and find the one place where they differ. Which letters are allowed there?'''
 text = '''gray
 grey
 groy
@@ -168,6 +217,7 @@ reply = "Then `[ae]` would have matched two letters in grey. Did it? So what are
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch each pair of hex digits. One hex digit is `[0-9a-f]`, and you need two of them.'''
 say = '''Typing every letter gets old. Inside brackets, `a-f` means everything from a to f, and you can put ranges side by side.
 
 Match every hex digit pair. Small letters only.'''
@@ -191,6 +241,7 @@ reply = '''You fixed an order: digit first, then letter. Does `ff` follow it?'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch every character that is not a digit and not a space. Start the list with `^` to forbid what is in it.'''
 say = '''Now flip it. If the first symbol inside the brackets is `^`, the list becomes a list of the *forbidden*.
 
 Match every single character here that is not a digit and not a space.'''
@@ -233,12 +284,27 @@ id = "shorthand"
 title = "Three letters for everything"
 question = "Can the common classes be shorter?"
 outro = "Your patterns still get longer whenever the text does. Time to fix that."
+tools = [
+  { sign = "\\d", means = "one digit", eg = "`\\d\\d` finds 42" },
+  { sign = "\\w", means = "one letter, digit or _", eg = "`\\w\\w` finds a7" },
+  { sign = "\\s", means = "one blank: space or tab", eg = "`a\\sb` finds a b" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''`[0-9]` is so common that it got a short name: `\d`, for digit. It is one character long to match, even though you type two.
+
+The pattern is `\d\d`, so two digits side by side. Watch it take `42`, and look at what happens to the three digits of `100`: two are taken, and the last one is left alone.'''
+pattern = '''\d\d'''
+text = '''room 42
+7 of 100'''
 
 [[lesson.step]]
 kind = "regex"
-say = '''Digits come up so often that they have a short name: `\d`. Here the backslash works in the other direction, and gives a plain letter a power.
+task = '''Catch each time, like 09:41. That is two digits, a colon, and two digits.'''
+say = '''Now match the times. The backslash does the opposite of last time: it gives a plain letter a power.
 
-Match the times.'''
+Look at `09:41` and say aloud what you see, one character after the other.'''
 text = '''start 09:41
 end 17:05
 ratio 4:3
@@ -265,6 +331,7 @@ right = true
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch three things in a row: a word character, a blank, a word character. Use `\w` and `\s`.'''
 say = '''Match the two characters around each gap: the last symbol of a word, the blank, and the first symbol of the next word. Some gaps are not plain spaces.'''
 text = '''ab cd
 12	34
@@ -291,12 +358,28 @@ id = "quantifier"
 title = "How many"
 question = "How do you say: keep going?"
 outro = "You can describe any amount of anything. But your patterns float: they match anywhere on the line. How do you nail one down?"
+tools = [
+  { sign = "+", means = "one or more of the thing before it", eg = "`\\d+` finds 7 and 1984" },
+  { sign = "?", means = "maybe: none or one", eg = "`cats?` finds cat, cats" },
+  { sign = "*", means = "any number, even none", eg = "`ab*` finds a, ab, abbb" },
+  { sign = "{3}", means = "exactly 3 times", eg = "`\\d{3}` finds 555" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''You want to match `goal`, but fans write `gooooal`. How many o? You cannot know.
+
+A `+` means: *one or more of the thing right before me*. So `go+al` reads as: a g, then one o or many, then al.
+
+Watch it take all the real goals, and refuse `gal`, which has no o at all.'''
+pattern = '''go+al'''
+text = '''goal gooooal
+gal'''
 
 [[lesson.step]]
 kind = "regex"
-say = '''Match each whole number. You do not know how long they are, and `\d\d\d\d` will not save you.
-
-A `+` after something means: one or more of that.'''
+task = '''Catch each whole number as one piece. One digit is `\d`. Add the sign for one or more.'''
+say = '''Match each whole number. One has a single digit, another has four, and `\d\d\d\d` would only fit one of them.'''
 text = '''7 lives
 42 answers
 1984 books'''
@@ -321,6 +404,7 @@ right = true
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch color and colour. The u may be missing, so put `?` right after it.'''
 say = '''The `+` has two siblings. `?` means zero or one: it is optional. `*` means zero or more.
 
 Match both spellings, and nothing else.'''
@@ -341,6 +425,7 @@ reply = '''The dot allows any letter there, even a 7. Which single letter may ap
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch three digits, a hyphen, and four digits. Put the count in braces, like `{3}`.'''
 say = '''And when you want an exact amount, braces. `{3}` is exactly three. `{2,4}` is two to four. `{2,}` is two or more.
 
 Match the phone numbers: three digits, a hyphen, four digits.'''
@@ -380,9 +465,23 @@ id = "anchor"
 title = "Nails"
 question = "How do you match a place instead of a character?"
 outro = "You can nail a pattern to a line. What about nailing it to a word?"
+tools = [
+  { sign = "^", means = "the start of the line", eg = "`^a` finds an a that starts a line" },
+  { sign = "$", means = "the end of the line", eg = "`z$` finds a z that ends a line" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''So far a match could be anywhere in a line. With `^` you say: *only at the start of the line*. With `$`: *only at the end*.
+
+The pattern is `^the`. The same three letters stand in both lines. Watch only the one at the start turn green.'''
+pattern = '''^the'''
+text = '''the end
+in the end'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch the word error only where it starts a line. Put `^` in front.'''
 say = '''Only the errors that *start* a line. Look at the last line: same letters, wrong place.
 
 `^` outside of brackets means: the line starts here.'''
@@ -398,6 +497,7 @@ reply = '''Clever, the colon separates them today. But you were asked about posi
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch the spaces at the end of a line, all of them. One or more spaces, then `$`.'''
 say = '''Its partner `$` means: the line ends here.
 
 Match the spaces hiding at the ends of lines, and leave the other spaces alone. They show as faint dots.'''
@@ -418,6 +518,7 @@ reply = '''Every run of spaces. Now nail it to the end.'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch the lines that are only digits, from start to end. Use `^` and `$` together.'''
 say = '''Both nails together. Match the lines that are *entirely* one number.'''
 text = '''42
 room 42
@@ -449,12 +550,25 @@ id = "boundary"
 title = "The edge of a word"
 question = "The engine does not know words. Can you teach it?"
 outro = "You can nail one word. What if any of several words will do?"
+tools = [
+  { sign = "\\b", means = "the edge of a word", eg = "`\\bon\\b` finds on, not only or son" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''You look for the word `on`. But `on` also hides in `only` and in `son`.
+
+`\b` means: *a word starts or ends right here*. It takes no letter. It only checks the spot. With one on each side, the word has to stand on its own.
+
+Watch `\bon\b` pass over `only` and `son`.'''
+pattern = '''\bon\b'''
+text = '''on only
+son, on'''
 
 [[lesson.step]]
 kind = "regex"
-say = '''Back to the cat. Now I want only the word on its own. Use what you have. Where does it hurt?
-
-If you get stuck, there is one more nail: `\b`, the edge between a word character and anything else.'''
+task = '''Catch cat only as a whole word. Put `\b` on both sides.'''
+say = '''Back to the cat. Now I want only the word on its own, and not the cat inside `concat` or `category`.'''
 text = '''the cat sat
 concat it
 category
@@ -490,6 +604,7 @@ reply = "Close. Does the edge of the whole text count, when a letter stands besi
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch whole words that start with un. An edge, then un, then any number of word characters: `\w*`'''
 say = '''Match every whole word that starts with un.'''
 text = '''undo the unknown
 fun and sun
@@ -517,9 +632,26 @@ id = "group"
 title = "Or, and brackets"
 question = "How do you choose between whole words?"
 outro = "Those brackets were doing something else behind your back. They were remembering."
+tools = [
+  { sign = "a|b", means = "this or that", eg = "`tea|milk` finds tea, milk" },
+  { sign = "( )", means = "makes many symbols act as one", eg = "`(ab)+` finds ababab" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''`[ae]` chooses between letters. To choose between whole words, put a bar between them. It means *or*.
+
+Round brackets say how far the *or* reaches. The pattern `(red|blue) car` means: red or blue, and then car.
+
+Look at the reading below: the two choices sit inside the brackets.'''
+pattern = '''(red|blue) car'''
+text = '''a red car
+a blue car
+a green car'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch cat or dog, but not cow. Put `|` between the two words.'''
 say = '''Classes choose between characters. To choose between longer things, put `|` between them. It means: or.'''
 text = '''I have a cat
 I have a dog
@@ -547,6 +679,7 @@ reply = "Where is the `$` in your reading? Cut the pattern at the bar and read e
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch lines that are exactly cat or exactly dog. Put the choice in `( )`, then `^` before and `$` after.'''
 say = '''So we need to say how far the bar may reach. Round brackets do that, like in arithmetic.
 
 Match the lines that are exactly cat or exactly dog.'''
@@ -563,6 +696,7 @@ reply = '''That is the broken one! Which part of it should the bar be allowed to
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch each laugh with two or more ha. Wrap ha in `( )`, then say `{2,}`.'''
 say = '''A group is one item. So a quantifier can hold it, all of it.
 
 Match every laugh, whole. A laugh is two or more ha.'''
@@ -603,9 +737,26 @@ id = "capture"
 title = "What the brackets remember"
 question = "Finding is nice. How do you change what you found?"
 outro = "The memory works after the match. Could a pattern look at its own memory, while it is still matching?"
+tools = [
+  { sign = "s/a/b/", means = "replace the first a on each line", eg = "`s/cat/dog/`" },
+  { sign = "g", means = "at the end: replace all of them", eg = "`s/a/b/g`" },
+  { sign = "\\1", means = "in the new text: what group 1 caught", eg = "`s/(\\w+)!/\\1?/`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Until now you only found text. Now you change it. The command is `s/old/new/`: find old, put new in its place.
+
+The useful trick: what is caught inside `( )` is *remembered*, and `\1` puts it back.
+
+Here `(\w+)!` catches a word and an exclamation mark, and the new text is `\1?`. The word stays, only the mark changes.'''
+command = '''s/(\w+)!/\1?/'''
+text = '''really!
+you too!'''
 
 [[lesson.step]]
 kind = "replace"
+task = '''Replace every cat with dog. Do not forget the `g` at the end.'''
 say = '''New tool. `s/old/new/` finds old and puts new in its place. It comes from *sed*, an editor from 1974 that still runs on every Linux machine.
 
 Turn every cat into a dog. Without the letter `g` at the end it stops after the first one on each line.'''
@@ -620,6 +771,7 @@ reply = '''One cat escaped on the first line. Which flag says: all of them?'''
 
 [[lesson.step]]
 kind = "replace"
+task = '''Turn `Lovelace, Ada` into `Ada Lovelace`. Catch both words with `(\w+)`, then write them back as `\2 \1`.'''
 say = '''Now the good part. Everything matched inside `( )` is remembered. In the replacement, `\1` brings back the first group, `\2` the second.
 
 Swap the names, so the family name comes last and the comma goes away.'''
@@ -647,6 +799,7 @@ reply = "That is group 1, the outer pair. Which bracket opens next?"
 
 [[lesson.step]]
 kind = "replace"
+task = '''Turn 31/12/2026 into 2026-12-31. Catch three numbers, and put them back in the other order.'''
 say = '''The dates are written day first. Turn them into year first, with hyphens. A slash inside the pattern would clash with the separator, so either escape it as `\/` or use another separator, like `s#old#new#`.'''
 text = '''due 31/12/2026
 born 05/07/1999'''
@@ -668,6 +821,18 @@ id = "backref"
 title = "Say that again"
 question = "Can a pattern match whatever it already matched?"
 outro = "Your patterns are getting strong. Now, who decides how much a `+` takes when it has a choice?"
+tools = [
+  { sign = "\\1", means = "inside a pattern: the same text as group 1 again", eg = "`(\\w)\\1` finds ee, oo" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''`(\w)` catches one letter and remembers it. If you write `\1` later *in the same pattern*, it means: the same letter again.
+
+So `(\w)\1` finds double letters. Watch it stop at `oo` and `ee`, and pass over letters that have a different neighbour.'''
+pattern = '''(\w)\1'''
+text = '''book tree
+cat'''
 
 [[lesson.step]]
 kind = "ask"
@@ -682,6 +847,7 @@ reply = "Does the second `\\w+` know what the first one matched? What in the pat
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch words typed twice, like `the the`. Catch a word, then a space, then `\1`. Nail both ends with `\b`.'''
 say = '''You used `\1` in a replacement to bring back a group. It also works *inside* the pattern. There it means: the same text again.
 
 Find the doubled words.'''
@@ -702,6 +868,7 @@ reply = '''The start is nailed. But `the then` begins with the same three letter
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch each quoted word where both quotes are the same. Catch the first quote in `( )`, end with `\1`.'''
 say = '''Match the quoted parts. A quote that opens with `"` closes with `"`, and one that opens with `'` closes with `'`.'''
 text = '''say "hi" now
 say 'yo' now
@@ -726,6 +893,21 @@ id = "greed"
 title = "Greed"
 question = "When a pattern could stop at several places, which one does it take?"
 outro = "You can now control what gets taken. What if you want to look at something without taking it?"
+tools = [
+  { sign = "+?", means = "one or more, but as few as it can", eg = "`<.+?>` stops at the first >" },
+  { sign = "[^>]+", means = "everything up to the next >", eg = "`<[^>]+>`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A `+` is greedy. It takes as much as it can, even past the place where you wanted it to stop.
+
+You want each word in brackets by itself, so you write `\(.+\)`. That reads: a real `(`, then anything, then a real `)`.
+
+Watch where it stops. It does not stop at the first `)`. It runs on to the *last* one.'''
+pattern = '''\(.+\)'''
+text = '''(one) and (two)
+(three)'''
 
 [[lesson.step]]
 kind = "predict"
@@ -740,6 +922,7 @@ reply = "That is what everybody hopes for. But is the dot allowed to match a `>`
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch each tag by itself, like `<b>`. Start from `<.+>` and make the `+` lazy with a `?`.'''
 say = '''So how do you get single tags? A `?` after a quantifier turns it around: take as little as you can, and more only when forced.'''
 text = '''<b>bold</b>
 <i>x</i> <u>y</u>'''
@@ -752,6 +935,7 @@ reply = '''Still greedy. One small symbol after the `+` changes its temper.'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch the same tags without a dot. Between `<` and `>`, allow one or more characters that are not `>`.'''
 say = '''There is a better way than asking nicely. If a tag may not contain `>`, then *say so*. Match the same tags again, with no dot at all.'''
 text = '''<b>bold</b>
 <i>x</i> <u>y</u>'''
@@ -762,6 +946,7 @@ after = '''Greedy, lazy, it makes no difference now, because it *cannot* run pas
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch each quoted text by itself. A quote, then any number of characters that are not a quote, then a quote.'''
 say = '''Match each quoted text by itself, quotes included.'''
 text = '''name="omar" age="30"
 empty=""'''
@@ -791,9 +976,25 @@ id = "lookahead"
 title = "Look, do not touch"
 question = "How do you check what comes next without taking it?"
 outro = "You can look forward. Turn around."
+tools = [
+  { sign = "(?=x)", means = "x must come next, but is not taken", eg = "`\\d+(?=kg)` finds 5 in 5kg" },
+  { sign = "(?!x)", means = "x must not come next", eg = "`a(?!b)` finds the a in ac" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''You want the number in `5kg`, but not the `kg`. And only when kg is there.
+
+`(?=kg)` means: *kg has to come next, but do not take it*. It looks and stays where it is.
+
+The pattern is `\d(?=kg)`. Watch the 5 turn green while the kg stays plain, and the 7 fail.'''
+pattern = '''\d(?=kg)'''
+text = '''5kg
+7cm'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch only the numbers that have px right after them. Do not catch the px: use `(?=px)`.'''
 say = '''Match the numbers that are followed by px, but match *only the number*.
 
 `(?=...)` stands still and peeks to the right. If what is inside would match there, the pattern goes on, and nothing has been taken.'''
@@ -809,6 +1010,7 @@ reply = '''The right places, but you took the px with you. How do you check it a
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch each q that has no u after it. Use `(?!u)`.'''
 say = '''The opposite is `(?!...)`: go on only if this does *not* come next.
 
 Remember `Iraq`? Match every q that has no u after it. The end of a word counts.'''
@@ -836,6 +1038,7 @@ right = true
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch whole lines with a digit and a capital letter and at least 6 characters. Start with `^(?=.*\d)`, add a second look for `[A-Z]`, then take the line.'''
 say = '''Use it. Match the whole lines that have at least one digit *and* at least one capital letter, in any order, and are 6 characters or longer.'''
 text = '''Brain42
 brain42
@@ -862,9 +1065,23 @@ id = "lookbehind"
 title = "Look behind you"
 question = "Can a pattern check what came before?"
 outro = "Everything so far was about what matches. One question remains, and it takes down real servers: what does it cost?"
+tools = [
+  { sign = "(?<=x)", means = "x must stand just before", eg = "`(?<=#)\\d` finds 7 in #7" },
+  { sign = "(?<!x)", means = "x must not stand just before", eg = "`(?<!#)\\d` finds 7 in a7" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''The same trick, but looking backwards. `(?<=#)` means: *there has to be a # just before this spot*. The # is not taken.
+
+The pattern is `(?<=#)\d+`. Watch it catch the number in `#42`, without the #, and pass over the `42` that has no # before it.'''
+pattern = '''(?<=#)\d+'''
+text = '''issue #42
+room 42'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch the numbers after a dollar sign, without the sign. Escape the dollar: `(?<=\$)`'''
 say = '''Match only the numbers that are prices, without the dollar sign.
 
 `(?<=...)` peeks to the left. Read the `<` as an arrow that points backwards.'''
@@ -884,6 +1101,7 @@ reply = '''The right ones, but the sign came along. Turn it into a peek.'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch whole numbers with no dollar sign before them. Forbid a dollar *and* a digit before the match.'''
 say = '''And `(?<!...)`: only if this is *not* before me.
 
 Match the numbers that are not prices. Whole numbers only, watch out.'''
@@ -900,6 +1118,7 @@ reply = '''You refused `40`, so the engine took one step to the right and found 
 
 [[lesson.step]]
 kind = "replace"
+task = '''Put a comma before the last three digits of each number. Match the empty spot: a digit behind, and three digits and the end in front.'''
 say = '''Peeking on both sides matches a place with no characters in it at all. And you can replace a place.
 
 Put a comma into each number, before the last three digits.'''
@@ -924,6 +1143,21 @@ id = "cost"
 title = "The pattern that killed the server"
 question = "Can a correct pattern be too slow to use?"
 outro = "You know the tools, and what they cost. One real mess is left, then you are out."
+tools = [
+  { sign = "one way", means = "a good pattern can match a text in only one way", eg = "`a+b`" },
+  { sign = "( +)+", means = "a repeat inside a repeat is dangerous", eg = "`(a+)+b`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''When a `+` took too much, the engine goes back, gives one character away, and tries again. That is called *backtracking*.
+
+Watch `a+ab` on `aaab`. The `a+` first takes all three a. But the pattern still needs an a and a b. So it gives one a back, and then everything fits.
+
+The picture shows only the result. The going back happens inside each try, and it costs time.'''
+pattern = '''a+ab'''
+text = '''aaab
+ab'''
 
 [[lesson.step]]
 kind = "ask"
@@ -967,6 +1201,7 @@ right = true
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch lines of words with exactly one space between them. Write one word, then a group of: space and word, any number of times.'''
 say = '''The cure is to leave only *one* way to match. Here `(\w+\s*)+` would be a bomb, because a word can be cut anywhere.
 
 Match lines of words separated by single spaces, so that every text can be read in only one way.'''
@@ -997,9 +1232,25 @@ question = "Can you read a real mess?"
 outro = '''You can describe almost any text now. *Almost*. Try to write a pattern for balanced brackets, like `(()())`, any depth. Take your time.
 
 You will not manage it. Nobody can. The next world shows why.'''
+tools = [
+  { sign = "( ) |", means = "choose and group", eg = "`(a|b)`" },
+  { sign = "(?= ) (?<= )", means = "check the surroundings", eg = "`(?<= )\\d+`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''One last demonstration, before you are on your own. Big patterns are only small ones in a row.
+
+You want the port in `host:8080`, only at the end of a line. Say it aloud: a colon before me, then digits, then the end. Now write it down in that order: `(?<=:)\d+$`
+
+Read the table below from top to bottom. Do the same with your own patterns when they do not work.'''
+pattern = '''(?<=:)\d+$'''
+text = '''localhost:8080
+10:30 today'''
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch the status codes from 400 to 599, not the sizes or the paths. The code has a space before it, and a space, digits and the line end after it.'''
 say = '''No new tools now. Only you.
 
 The access log: match the status codes of failed requests, 400 to 599. Only the code.'''
@@ -1019,6 +1270,7 @@ reply = '''A path may be called 404, and a file may be 450 bytes. What is specia
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch lines with a number from 0 to 255. Make four choices: 250 to 255, 200 to 249, 100 to 199, and 0 to 99.'''
 say = '''A number from 0 to 255, as the whole line. Regex does not know arithmetic. It only knows shapes. So cut the range into shapes.'''
 text = '''0
 9
@@ -1042,6 +1294,7 @@ reply = '''That is every shape of up to three digits, and 300 is one of them. Wh
 
 [[lesson.step]]
 kind = "replace"
+task = '''Turn `omar@example.com` into `o***@example.com`. Catch the first letter, throw away the rest up to the @.'''
 say = '''Hide the people. Keep the first letter of each address and the site, and replace the rest of the name with `***`.'''
 text = '''omar@example.com
 to: sara.ali@mail.org'''
@@ -1052,6 +1305,7 @@ after = '''A capture, a ban list and a flag. A year from now, this is the kind y
 
 [[lesson.step]]
 kind = "regex"
+task = '''Catch names in camelCase. Small letters, then one capital, then letters or digits.'''
 say = '''Last one. Match the names of variables written in camelCase: starts small, no underscores, at least one capital later.'''
 text = '''let brainCell = 1
 let brain_cell = 2

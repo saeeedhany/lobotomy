@@ -42,6 +42,7 @@ pub fn run(run: &mut Run) {
                 x,
                 y,
                 stack: seen,
+                quoting,
                 text,
                 out: said,
                 ..Shot::default()

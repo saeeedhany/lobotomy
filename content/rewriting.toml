@@ -8,6 +8,22 @@ id = "rule"
 title = "Until nothing changes"
 question = "What happens if search and replace never stops at one pass?"
 outro = "One rule was easy. With two rules, somebody has to decide who goes first."
+tools = [
+  { sign = "a -> b", means = "find a, replace it with b, start over", eg = "`ba -> ab`" },
+  { sign = "a ->", means = "delete a", eg = "`x ->`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''You know find and replace. Here it runs *again and again*, until nothing fits any more.
+
+The rule is `xx -> x`: two x become one. The input is `xxxx`. You write one rule, but watch how often it is used.
+
+Each line below is the text after one more step.'''
+[lesson.step.demo]
+lang = "markov"
+program = '''xx -> x'''
+input = "xxxx"
 
 [[lesson.step]]
 kind = "ask"
@@ -42,6 +58,7 @@ input = "bba"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write three rules, one per line. Each one swaps two neighbours that stand in the wrong order, like `ba -> ab`.'''
 lang = "markov"
 say = '''Write rules that sort texts made of a, b and c.
 
@@ -74,9 +91,24 @@ id = "impossible"
 title = "The impossible one"
 question = "Can we now do what regex never could?"
 outro = "You beat regex with one line. But what if your rules never become quiet?"
+tools = [
+  { sign = "a -> b", means = "find a, replace it with b, start over", eg = "`ba -> ab`" },
+  { sign = "a ->", means = "delete a", eg = "`x ->`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A rule may also replace something with *nothing*. Then it disappears. You write nothing after the arrow.
+
+Here `<> -> ` deletes each `<>` pair. Watch closely: when an inner pair disappears, the outer two become neighbours, and then they fit as well.'''
+[lesson.step.demo]
+lang = "markov"
+program = '''<> -> '''
+input = "<<><>>"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write one rule that deletes a `()` pair. The arrow has nothing behind it.'''
 lang = "markov"
 say = '''Here it is, the thing no regex can check: balanced brackets.
 
@@ -101,6 +133,7 @@ out = ")("
 
 [[lesson.step]]
 kind = "code"
+task = '''Write three rules, one to delete each kind of pair: `()`, `[]` and `{}`.'''
 lang = "markov"
 say = '''Now three kinds at once. `([])` is fine and melts away. `([)]` is broken and must leave something.'''
 solution = '''() -> 
@@ -123,6 +156,7 @@ out = "{"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write one rule that deletes an a and a b that touch each other.'''
 lang = "markov"
 say = '''The other impossible one: some a, followed by the same number of b. Make good texts melt away.'''
 solution = '''ab -> '''
@@ -151,6 +185,22 @@ id = "order"
 title = "Who goes first"
 question = "Two rules fit. Which one wins?"
 outro = "Order gave you control. But how do you stop on purpose, or do something only once?"
+tools = [
+  { sign = "a -> b", means = "find a, replace it with b, start over", eg = "`ba -> ab`" },
+  { sign = "a ->", means = "delete a", eg = "`x ->`" },
+  { sign = "order", means = "the top rule is always asked first", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''When there are two rules, the *top one is asked first*. Only if it fits nowhere, the next one gets a turn.
+
+The first rule deletes `ab`. The second turns a lonely `a` into `!`. Watch: no `!` appears until all the pairs are gone.'''
+[lesson.step.demo]
+lang = "markov"
+program = '''ab -> 
+a -> !'''
+input = "aabab"
 
 [[lesson.step]]
 kind = "predict"
@@ -201,6 +251,7 @@ reply = "There is no loop anywhere in this language, and you just met one that r
 
 [[lesson.step]]
 kind = "code"
+task = '''Make + and minus work on bars. First rule: a bar on each side of the minus cancel each other. Then a rule that deletes a lonely minus, and one that deletes the plus.'''
 lang = "markov"
 say = '''Use the order. Addition: `||+|||` should become `|||||`.
 
@@ -233,9 +284,29 @@ id = "cursor"
 title = "A symbol that walks"
 question = "How do you do something exactly once?"
 outro = "You built a cursor out of nothing. You have all the parts. Now a real program."
+tools = [
+  { sign = "a -> b", means = "find a, replace it with b, start over", eg = "`ba -> ab`" },
+  { sign = "a ->", means = "delete a", eg = "`x ->`" },
+  { sign = "a => b", means = "replace, then stop everything", eg = "`=> !`" },
+  { sign = "-> *", means = "nothing before the arrow: put a star at the start", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''How do you visit each letter exactly once? Put a mark in the text, and let it walk.
+
+Here the mark is `*`. `*a -> xa*` means: when the star stands before an a, write xa, and step over it. The last rule uses `=>`, which ends everything.
+
+Watch the star move to the right.'''
+[lesson.step.demo]
+lang = "markov"
+program = '''*a -> xa*
+* => '''
+input = "*aaa"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write one rule with nothing before the arrow and `!` after it. Use the arrow that stops: `=>`'''
 lang = "markov"
 say = '''Put a single `!` in front of any text. Sounds easy.
 
@@ -278,6 +349,7 @@ input = "ab"
 
 [[lesson.step]]
 kind = "code"
+task = '''Let a star walk through the text and swap each letter as it passes: `*a` becomes `b*`, `*b` becomes `a*`. Then a rule that removes the star, and one that puts it there at the start.'''
 lang = "markov"
 say = '''Your own walker. Texts have only a and b. Swap them: every a becomes b, and every b becomes a.
 
@@ -312,6 +384,23 @@ question = "Can find and replace do real arithmetic?"
 outro = '''You computed with nothing but text. But notice how much *searching* it did, always starting over.
 
 What if you had a tape, a finger on it, and never had to search? That is the next world, and it has eight symbols.'''
+tools = [
+  { sign = "a -> b", means = "find a, replace it with b, start over", eg = "`ba -> ab`" },
+  { sign = "a ->", means = "delete a", eg = "`x ->`" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Bars are the oldest numbers: `|||` is three. A rule can turn other signs into bars.
+
+Here V is five and X is ten, in Roman numbers. Each rule says what a sign is worth. X is two V, and V is five bars.
+
+Watch `XV` turn into bars. You are about to do this for binary.'''
+[lesson.step.demo]
+lang = "markov"
+program = '''X -> VV
+V -> |||||'''
+input = "XV"
 
 [[lesson.step]]
 kind = "predict"
@@ -338,6 +427,7 @@ reply = "The zero is gone, but `10` is 2 and not 1. What was the zero telling yo
 
 [[lesson.step]]
 kind = "code"
+task = '''Turn binary into bars with three rules, in this order: a bar that steps over a 0 becomes two, a 1 is a 0 with one bar after it, and at last the zeros are deleted.'''
 lang = "markov"
 say = '''Finish it. You need three rules: the bar that steps over a zero, what a `1` really is, and what to do with zeros that are of no more use.
 

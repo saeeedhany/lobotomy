@@ -8,6 +8,21 @@ id = "tape"
 title = "A tape and a finger"
 question = "What is the least you need to write things down?"
 outro = "You can store numbers. But nobody can see them. How does a number become a letter?"
+tools = [
+  { sign = "> <", means = "move the finger right, left", eg = "`>` goes to the next box" },
+  { sign = "+ -", means = "add one, take one away", eg = "`+++` makes 3" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''This is the whole computer: a row of boxes, all 0 at first, and one finger. The gold box is where the finger is.
+
+The program is `++>+++`. Read it one symbol at a time: add one, add one, move right, add one three times.
+
+Watch the numbers in the boxes. Use the arrow keys to go back and forth.'''
+[lesson.step.demo]
+lang = "brainfuck"
+program = '''++>+++'''
 
 [[lesson.step]]
 kind = "ask"
@@ -69,6 +84,20 @@ id = "print"
 title = "Numbers are letters"
 question = "How does a number become a letter?"
 outro = "Sixty five plus signs for one letter. Your hand hurts. There must be a way to say: again."
+tools = [
+  { sign = "> <", means = "move the finger right, left", eg = "`>` goes to the next box" },
+  { sign = "+ -", means = "add one, take one away", eg = "`+++` makes 3" },
+  { sign = ".", means = "print the box as a character", eg = "box 65 prints A" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''The dot prints the box under the finger. But not as a number: as the *character with that number*. 33 is `!`, 34 is `"`, 65 is `A`.
+
+The program adds 33, prints, adds one more, and prints again. Watch the line that starts with *says*.'''
+[lesson.step.demo]
+lang = "brainfuck"
+program = '''+++++++++++++++++++++++++++++++++.+.'''
 
 [[lesson.step]]
 kind = "predict"
@@ -82,6 +111,7 @@ hints = ["Keep counting. G is 71."]
 
 [[lesson.step]]
 kind = "code"
+task = '''The box is at 33 already. Keep what is typed, and add: print, plus one, print.'''
 lang = "brainfuck"
 say = '''A box starts at 33 for you, and 33 is the character `!`. Print it, and then print the next character after it, which is `"`.'''
 starter = '''+++++++++++++++++++++++++++++++++'''
@@ -93,6 +123,7 @@ out = '''!"'''
 
 [[lesson.step]]
 kind = "code"
+task = '''The box is at 33 already. Keep what is typed, and add: print twice, go up to 35, print.'''
 lang = "brainfuck"
 say = '''Again there are 33 in the box. Print `!!#`, with as few symbols as you can. You may add 6 at most.'''
 starter = '''+++++++++++++++++++++++++++++++++'''
@@ -115,6 +146,23 @@ id = "loop"
 title = "Again"
 question = "How do you repeat, with no numbers to count to?"
 outro = "You can count down. Now make the countdown do some work."
+tools = [
+  { sign = "> <", means = "move the finger right, left", eg = "`>` goes to the next box" },
+  { sign = "+ -", means = "add one, take one away", eg = "`+++` makes 3" },
+  { sign = ".", means = "print the box as a character", eg = "box 65 prints A" },
+  { sign = "[ ]", means = "repeat the inside until the box is 0", eg = "`[-]` empties a box" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Square brackets repeat what is inside them. At `[` and at `]` it looks at the box under the finger. *Is it 0? Then go on. If not, go round again.*
+
+Here the first box starts at 3. In each round, the second box gets 2 more, and the first loses one.
+
+Watch the first box count down: 3, 2, 1, 0. That is why there are three rounds.'''
+[lesson.step.demo]
+lang = "brainfuck"
+program = '''+++[>++<-]'''
 
 [[lesson.step]]
 kind = "ask"
@@ -157,6 +205,7 @@ hints = ["Which box is asked at `]`? Does it ever change?"]
 
 [[lesson.step]]
 kind = "code"
+task = '''Empty the first box into the second. In each round: take one away, go right, add one, go back. After the loop, go right and print.'''
 lang = "brainfuck"
 say = '''Move. The first box holds 4 (already typed). Make the *second* box 4 and the first 0. To prove it, finish with the finger on the second box and print it. I look for the character number 4.'''
 starter = '''++++'''
@@ -178,6 +227,23 @@ id = "multiply"
 title = "Work for the counter"
 question = "How do you reach 65 without 65 plus signs?"
 outro = "You can make any number from nothing. Next, let the outside world in."
+tools = [
+  { sign = "> <", means = "move the finger right, left", eg = "`>` goes to the next box" },
+  { sign = "+ -", means = "add one, take one away", eg = "`+++` makes 3" },
+  { sign = ".", means = "print the box as a character", eg = "box 65 prints A" },
+  { sign = "[ ]", means = "repeat the inside until the box is 0", eg = "`[-]` empties a box" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''How do you make a big number without typing a big number of plus signs? Use a loop.
+
+Four rounds, and each round adds 5 to the second box. 4 times 5 is 20. Watch it grow: 5, 10, 15, 20.
+
+You need this for letters, because their numbers are large.'''
+[lesson.step.demo]
+lang = "brainfuck"
+program = '''++++[->+++++<]'''
 
 [[lesson.step]]
 kind = "predict"
@@ -193,6 +259,7 @@ loose = true
 
 [[lesson.step]]
 kind = "code"
+task = '''Print A. Make 64 with a loop, 8 rounds of 8, then go to that box, add the missing one, and print.'''
 lang = "brainfuck"
 say = '''Print `A`, which is 65. You have 30 symbols and not one more.
 
@@ -206,6 +273,7 @@ out = "A"
 
 [[lesson.step]]
 kind = "code"
+task = '''Print Hi. Make 72 with a loop and print it. Then add 33 more with another loop, and print again.'''
 lang = "brainfuck"
 say = '''Print `Hi`. H is 72 and i is 105. In 50 symbols.
 
@@ -231,9 +299,27 @@ id = "input"
 title = "Open your ears"
 question = "How do you react to something you do not know yet?"
 outro = "You can hear, and answer. But as soon as you use a value, it is destroyed. How do you keep something?"
+tools = [
+  { sign = "> <", means = "move the finger right, left", eg = "`>` goes to the next box" },
+  { sign = "+ -", means = "add one, take one away", eg = "`+++` makes 3" },
+  { sign = ".", means = "print the box as a character", eg = "box 65 prints A" },
+  { sign = "[ ]", means = "repeat the inside until the box is 0", eg = "`[-]` empties a box" },
+  { sign = ",", means = "read the next character into the box", eg = "0 when nothing is left" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A comma reads one character from the input into the box. When the input is over, it reads a 0.
+
+The program is `,+.`: read a character, add one, print. The input is `a`. Watch the box become 97, which is the number of a, then 98, and then it says `b`.'''
+[lesson.step.demo]
+lang = "brainfuck"
+program = ''',+.'''
+input = "a"
 
 [[lesson.step]]
 kind = "code"
+task = '''Print the whole input. Read once, then loop: print, and read the next.'''
 lang = "brainfuck"
 say = '''`,` reads one character from the input into the box. When there is no more input, it puts a 0.
 
@@ -267,6 +353,7 @@ reply = "How many letters would that touch?"
 
 [[lesson.step]]
 kind = "code"
+task = '''Print each letter as a capital, so 32 less. In each round: count to 4 in the next box, take 8 away from the letter each time, print, read.'''
 lang = "brainfuck"
 say = '''Small letters come in. Print them in capitals. A capital is its small letter minus 32.
 
@@ -284,6 +371,7 @@ out = "Z"
 
 [[lesson.step]]
 kind = "code"
+task = '''Print the input backwards. Leave one box empty, read each letter into its own box, then walk back and print.'''
 lang = "brainfuck"
 say = '''Now print the input *backwards*. For the first time, you need the length of the tape.
 
@@ -315,6 +403,24 @@ id = "copy"
 title = "Keep it"
 question = "Reading a box destroys it. How do you copy one?"
 outro = "Copying means: move to two places, then move one of them back. The last piece is a decision."
+tools = [
+  { sign = "> <", means = "move the finger right, left", eg = "`>` goes to the next box" },
+  { sign = "+ -", means = "add one, take one away", eg = "`+++` makes 3" },
+  { sign = ".", means = "print the box as a character", eg = "box 65 prints A" },
+  { sign = "[ ]", means = "repeat the inside until the box is 0", eg = "`[-]` empties a box" },
+  { sign = ",", means = "read the next character into the box", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A loop that moves a value destroys the first box. But in one round you may add to *two* boxes.
+
+The first box starts at 3. In each round it loses one, and both the second and the third box get one. At the end there are two copies, and the first is empty.
+
+What would you do with one of the copies, if you want the first box to be 3 again?'''
+[lesson.step.demo]
+lang = "brainfuck"
+program = '''+++[->+>+<<]'''
 
 [[lesson.step]]
 kind = "ask"
@@ -332,6 +438,7 @@ reply = "One round takes 1 and gives 1. In the multiplication, did you not give 
 
 [[lesson.step]]
 kind = "code"
+task = '''Read a character. Make two copies, as you just saw. Then move the second copy back to the first box. Print the second box, then the first.'''
 lang = "brainfuck"
 say = '''Read one character. Copy it from the first box to the second, with the third as a helper. At the end, print the second box, and then the *first*.
 
@@ -356,6 +463,7 @@ hints = ["When does `]` let you go on?"]
 
 [[lesson.step]]
 kind = "code"
+task = '''Read a digit. Take 48 away, so that `0` becomes a real 0. If something is left, a loop runs: in it, add 48 again, print, and empty the box.'''
 lang = "brainfuck"
 say = '''Read one digit. If it is `0`, print nothing. For anything else, print that digit *once*.
 
@@ -388,6 +496,25 @@ question = "Can you add two numbers typed by a human?"
 outro = '''Eight symbols, and you made arithmetic, copies, conditions and text. Everything a computer does is this, with better names.
 
 One thing never changed though: your code ran from left to right. Who said that it must?'''
+tools = [
+  { sign = "> <", means = "move the finger right, left", eg = "`>` goes to the next box" },
+  { sign = "+ -", means = "add one, take one away", eg = "`+++` makes 3" },
+  { sign = ".", means = "print the box as a character", eg = "box 65 prints A" },
+  { sign = "[ ]", means = "repeat the inside until the box is 0", eg = "`[-]` empties a box" },
+  { sign = ",", means = "read the next character into the box", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Everything together. This program reads one digit and prints the next one.
+
+It reads `4` into the box as number 52. It adds one. It prints character 53, which is `5`. No calculation with real numbers was needed, because the digits stand next to each other in the table.
+
+For adding *two* digits you need a little more.'''
+[lesson.step.demo]
+lang = "brainfuck"
+program = ''',+.'''
+input = "4"
 
 [[lesson.step]]
 kind = "ask"
@@ -405,6 +532,7 @@ reply = "Character 103 is a small g. Close, but no."
 
 [[lesson.step]]
 kind = "code"
+task = '''Read two digits into two boxes. Move the second into the first. Then take away 48 once, with 6 rounds of 8, and print.'''
 lang = "brainfuck"
 say = '''Do it. Two digits in, their sum out. The sum is never above 9.'''
 solution = ''',>,[-<+>]++++++[-<-------->]<.'''
@@ -422,6 +550,7 @@ out = "9"
 
 [[lesson.step]]
 kind = "code"
+task = '''Read a digit, take away 48 so that it is a real count. Build 42 in another box, which is a star. Then loop: take one from the count, print the star.'''
 lang = "brainfuck"
 say = '''The last operation. Read one digit from 1 to 9, and print that many stars. A star is 42.'''
 solution = ''',>++++++[-<-------->]>++++++[-<+++++++>]<<[->.<]'''

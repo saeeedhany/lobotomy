@@ -2,6 +2,7 @@ mod app;
 mod art;
 mod content;
 mod editor;
+mod explain;
 mod judge;
 mod lang;
 mod pattern;

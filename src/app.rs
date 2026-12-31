@@ -1,9 +1,11 @@
-use crate::content::{self, Kind, Lang, Step, Track};
+use crate::content::{self, Kind, Lang, Step, Tool, Track};
 use crate::editor::Editor;
 use crate::judge;
 use crate::lang::{self, Run};
+use crate::pattern::{self, Try};
 use crate::save::Save;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::cell::Cell;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const FULL: u8 = 10;
@@ -39,6 +41,8 @@ pub enum Voice {
 #[derive(Default)]
 pub struct Tape {
     pub run: Option<Run>,
+    pub tries: Vec<Try>,
+    pub slow: bool,
     pub shot: usize,
     pub playing: bool,
     pub watch: bool,
@@ -46,6 +50,8 @@ pub struct Tape {
 
 impl Tape {
     fn load(&mut self, run: Option<Run>, play: bool) {
+        self.slow = false;
+        self.tries.clear();
         let last = run.as_ref().map_or(0, |r| r.shots.len().saturating_sub(1));
         self.shot = if play { 0 } else { last };
         self.playing = play && last > 0;
@@ -53,7 +59,23 @@ impl Tape {
         self.run = run;
     }
 
-    fn last(&self) -> usize {
+    fn search(&mut self, pattern: &str, text: &str) {
+        *self = Tape {
+            tries: pattern::walk(pattern, text),
+            ..Tape::default()
+        };
+        self.playing = !self.tries.is_empty();
+        self.watch = self.playing;
+    }
+
+    pub fn fresh(&self) -> bool {
+        self.shot == 0 && !self.playing && self.last() > 0
+    }
+
+    pub fn last(&self) -> usize {
+        if !self.tries.is_empty() {
+            return self.tries.len();
+        }
         self.run
             .as_ref()
             .map_or(0, |r| r.shots.len().saturating_sub(1))
@@ -65,6 +87,8 @@ impl Tape {
         }
         let last = self.last();
         let every = match last {
+            0..=24 if self.slow => 25,
+            _ if self.slow => 5,
             0..=20 => 10,
             21..=60 => 4,
             _ => 1,
@@ -123,6 +147,10 @@ pub struct Play {
     pub tape: Tape,
     pub leaving: bool,
     pub hurt: u8,
+    pub homes: Vec<(usize, usize)>,
+    pub book: Option<usize>,
+    pub scroll: Option<usize>,
+    pub seen: Cell<(usize, usize)>,
 }
 
 impl Play {
@@ -141,6 +169,7 @@ impl Play {
     fn say(&mut self, voice: Voice, text: impl Into<String>) {
         self.log.push((voice, text.into()));
         self.typed = 0;
+        self.scroll = None;
     }
 
     fn turn(&mut self, by: usize) {
@@ -151,6 +180,50 @@ impl Play {
                 break;
             }
         }
+    }
+
+    pub fn home(&self) -> (usize, usize) {
+        self.homes[self.at]
+    }
+
+    fn page_by(&mut self, down: bool) {
+        let (now, most) = self.seen.get();
+        self.scroll = Some(if down {
+            (now + 5).min(most)
+        } else {
+            now.saturating_sub(5)
+        });
+    }
+
+    fn search(&mut self) {
+        let step = self.step();
+        let text = judge::full_text(step, self.revealed);
+        let typed = self.editor.text();
+        let pattern = if step.kind == Kind::Replace {
+            pattern::parse_swap(&typed).map_or(String::new(), |swap| swap.pattern)
+        } else {
+            typed
+        };
+        if !pattern.is_empty() {
+            self.tape.search(&pattern, &text);
+        }
+    }
+
+    fn try_it(&mut self) {
+        let step = self.step();
+        let Some(language) = step.lang else { return };
+        let case = self.cases.iter().position(|c| *c == Some(false));
+        let input = step
+            .tests
+            .get(case.unwrap_or(0))
+            .map_or("", |test| &test.input);
+        let run = lang::run(language, &self.editor.text(), input);
+        if let (lang::End::Broken(why), true) = (&run.end, run.shots.len() < 2) {
+            let why = why.clone();
+            self.say(Voice::Wrong, why);
+        }
+        self.tape.load(Some(run), true);
+        self.tape.slow = self.tape.last() <= 24;
     }
 
     fn typing(&self) -> bool {
@@ -309,7 +382,24 @@ impl App {
             .collect()
     }
 
-    fn begin(&mut self, place: Option<(usize, usize)>, mut steps: Vec<Step>) {
+    pub fn tools(&self, (track, lesson): (usize, usize)) -> Vec<&Tool> {
+        let mut out: Vec<&Tool> = Vec::new();
+        for lesson in self.tracks[track].lessons[..=lesson].iter().rev() {
+            for tool in &lesson.tools {
+                if out.iter().all(|t| t.sign != tool.sign) {
+                    out.push(tool);
+                }
+            }
+        }
+        out
+    }
+
+    fn begin(
+        &mut self,
+        place: Option<(usize, usize)>,
+        mut steps: Vec<Step>,
+        homes: Vec<(usize, usize)>,
+    ) {
         for step in &mut steps {
             for at in (1..step.options.len()).rev() {
                 let other = self.random(at + 1);
@@ -333,6 +423,10 @@ impl App {
             tape: Tape::default(),
             leaving: false,
             hurt: 0,
+            homes,
+            book: None,
+            scroll: None,
+            seen: Cell::default(),
         });
         self.screen = Screen::Lesson;
         self.set_step();
@@ -348,25 +442,42 @@ impl App {
         play.struck = vec![false; step.options.len()];
         play.cases = vec![None; step.tests.len()];
         play.hints = 0;
-        play.solved = step.kind == Kind::Define;
+        play.solved = matches!(step.kind, Kind::Define | Kind::Watch);
         play.revealed = false;
         play.tape = Tape::default();
         play.leaving = false;
+        play.book = None;
+        if step.kind == Kind::Watch {
+            if let Some(demo) = &step.demo {
+                let run = lang::run(demo.lang, &demo.program, &demo.input);
+                play.tape.load(Some(run), true);
+            } else if step.command.is_empty() {
+                play.tape.search(&step.pattern, &step.text);
+            } else if let Ok(swap) = pattern::parse_swap(&step.command) {
+                play.tape.search(&swap.pattern, &step.text);
+            }
+            play.tape.slow = true;
+            play.tape.playing = false;
+        }
     }
 
     pub fn start(&mut self, track: usize, lesson: usize) {
         (self.track, self.lesson) = (track, lesson);
         let steps = self.tracks[track].lessons[lesson].steps.clone();
-        self.begin(Some((track, lesson)), steps);
+        let homes = vec![(track, lesson); steps.len()];
+        self.begin(Some((track, lesson)), steps, homes);
     }
 
     fn shock(&mut self) {
-        let mut pool: Vec<Step> = self
+        let mut pool: Vec<(Step, (usize, usize))> = self
             .places()
             .into_iter()
             .filter(|(t, l)| self.best(*t, *l).is_some())
-            .flat_map(|(t, l)| self.tracks[t].lessons[l].steps.clone())
-            .filter(|step| step.kind != Kind::Define)
+            .flat_map(|(t, l)| {
+                let steps = self.tracks[t].lessons[l].steps.iter().cloned();
+                steps.map(move |step| (step, (t, l)))
+            })
+            .filter(|(step, _)| !matches!(step.kind, Kind::Define | Kind::Watch))
             .collect();
         let mut steps = Vec::new();
         while steps.len() < 6 && !pool.is_empty() {
@@ -377,7 +488,8 @@ impl App {
             self.notice =
                 "There is nothing to shock yet. Finish one lesson, then come back.".into();
         } else {
-            self.begin(None, steps);
+            let (steps, homes) = steps.into_iter().unzip();
+            self.begin(None, steps, homes);
         }
     }
 
@@ -393,8 +505,9 @@ impl App {
             play.hurt = play.hurt.saturating_sub(1);
             if play.typing() {
                 play.typed += 5;
+            } else if play.book.is_none() {
+                play.tape.tick(tick);
             }
-            play.tape.tick(tick);
         }
     }
 
@@ -604,6 +717,23 @@ impl App {
         let leaving = std::mem::take(&mut play.leaving);
         let kind = play.step().kind;
         let many = Play::many(play.step());
+        if key.code == KeyCode::F(1) || (ctrl && key.code == KeyCode::Char('k')) {
+            play.book = play.book.is_none().then_some(0);
+            return;
+        }
+        if let Some(at) = play.book {
+            play.book = match key.code {
+                KeyCode::Up => Some(at.saturating_sub(1)),
+                KeyCode::Down => Some(at + 1),
+                _ => None,
+            };
+            return;
+        }
+        if matches!(key.code, KeyCode::PageUp | KeyCode::PageDown) {
+            play.typed = usize::MAX;
+            play.page_by(key.code == KeyCode::PageDown);
+            return;
+        }
         if key.code == KeyCode::Esc {
             if play.tape.watch && !play.solved {
                 play.tape.watch = false;
@@ -623,7 +753,21 @@ impl App {
             }
         }
         if ctrl && key.code == KeyCode::Char('t') {
-            play.tape.toggle();
+            if matches!(kind, Kind::Regex | Kind::Replace) {
+                if play.tape.watch {
+                    play.tape.watch = false;
+                } else {
+                    play.search();
+                }
+            } else if kind == Kind::Code && !play.solved && !play.tape.watch {
+                play.try_it();
+            } else if kind != Kind::Watch {
+                play.tape.toggle();
+            }
+            return;
+        }
+        if key.code == KeyCode::Enter && kind == Kind::Watch && play.tape.fresh() {
+            play.tape.playing = true;
             return;
         }
         if play.tape.watch && play.tape.key(key.code) {
@@ -748,7 +892,7 @@ impl App {
             );
             return;
         }
-        let cost = u8::from(play.cells > 1);
+        let cost = u8::from(play.cells > 1 && play.hints > 0);
         if let Some(hint) = step.hints.get(play.hints) {
             play.say(Voice::Hint, hint.clone());
             play.cells -= cost;

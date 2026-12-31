@@ -17,7 +17,9 @@ Each world begins with a question that the one before it could not answer.
 
 ## How it plays
 
-You have ten brain cells per lesson. A wrong answer or a hint costs one. At zero you black out and start the lesson over. Typing mistakes are free.
+You have ten brain cells per lesson. A wrong answer costs one. The first hint of each step is free, and the next ones cost one each. At zero you black out and start the lesson over. Typing mistakes are free.
+
+Every lesson opens with a demonstration you can step through. `ctrl t` runs your own pattern or program step by step, for free. `F1` lists every symbol you have met so far.
 
 Regex matches light up while you type. Every other language runs in a step by step view, so you can see where your program surprised you.
 

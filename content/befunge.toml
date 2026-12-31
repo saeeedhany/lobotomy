@@ -8,6 +8,24 @@ id = "walk"
 title = "Turn left at the arrow"
 question = "What if code had a direction?"
 outro = "You can steer. But you carried only one number at a time. Look closer at what you carry."
+tools = [
+  { sign = "> < ^ v", means = "turn: right, left, up, down", eg = "`v` walks down" },
+  { sign = "0 to 9", means = "put this number on the pile", eg = "`5`" },
+  { sign = ".", means = "take the top, print it as a number", eg = "`5.` prints 5" },
+  { sign = "@", means = "stop", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''The program is a map. The gold square is where the walker stands. It starts at the top left and goes to the right, and does what it steps on.
+
+It steps on `v` and turns down. Below, it steps on `>` and turns right again. On its way it picks up a 7, prints it, and stops at `@`.
+
+Follow it with your finger.'''
+[lesson.step.demo]
+lang = "befunge"
+program = '''v
+>7.@'''
 
 [[lesson.step]]
 kind = "predict"
@@ -38,6 +56,7 @@ right = true
 
 [[lesson.step]]
 kind = "code"
+task = '''Make the walker go down in the column with the 9. Add a `v` to the first line, right above the 9. Change nothing else.'''
 lang = "befunge"
 say = '''Fix the road. The 9 should be picked up and printed, but the walker misses it. Put the right arrows into the map. You may only change the first line.'''
 starter = '''>
@@ -67,6 +86,28 @@ id = "stack"
 title = "The pile"
 question = "Where do numbers go, when there are no boxes?"
 outro = "You can calculate. But the path is still fixed. Who decides at the crossing?"
+tools = [
+  { sign = "> < ^ v", means = "turn: right, left, up, down", eg = "`v` walks down" },
+  { sign = "0 to 9", means = "put this number on the pile", eg = "`5`" },
+  { sign = ".", means = "take the top, print it as a number", eg = "`5.` prints 5" },
+  { sign = "@", means = "stop", eg = "" },
+  { sign = "+ - *", means = "take two numbers, put back the result", eg = "`34+` leaves 7" },
+  { sign = ":", means = "copy the top", eg = "`5:` leaves 5 5" },
+  { sign = "\\", means = "swap the two on top", eg = "" },
+  { sign = "$", means = "throw the top away", eg = "" },
+  { sign = "&", means = "read a number from the input", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Numbers go on a *pile*, one on top of the other. You see it below the map, and the top one is gold.
+
+The program is `62-.@`. Put 6 on the pile. Put 2 on top. The minus takes both away, and puts back 6 minus 2. The dot prints it.
+
+Watch the pile get higher and lower.'''
+[lesson.step.demo]
+lang = "befunge"
+program = '''62-.@'''
 
 [[lesson.step]]
 kind = "predict"
@@ -97,6 +138,7 @@ program = "92-.@"
 
 [[lesson.step]]
 kind = "code"
+task = '''Print 100 in at most 10 symbols. Make a 10 with `55+`, make another one, and multiply them.'''
 lang = "befunge"
 say = '''Digits only go up to 9. Print 100, on one line, with no more than 10 symbols.'''
 solution = '''55+55+*.@'''
@@ -108,6 +150,7 @@ out = "100"
 
 [[lesson.step]]
 kind = "code"
+task = '''Read a number with `&`, copy it with `:`, multiply, print, stop.'''
 lang = "befunge"
 say = '''`:` puts a copy of the top onto the pile. `\` swaps the top two. `$` throws the top away. `&` reads a number from the input.
 
@@ -145,6 +188,28 @@ id = "branch"
 title = "At the crossing"
 question = "How does a walker decide?"
 outro = "A road with a crossing that leads back to itself. You know what that is."
+tools = [
+  { sign = "> < ^ v", means = "turn: right, left, up, down", eg = "`v` walks down" },
+  { sign = "0 to 9", means = "put this number on the pile", eg = "`5`" },
+  { sign = ".", means = "take the top, print it as a number", eg = "`5.` prints 5" },
+  { sign = "@", means = "stop", eg = "" },
+  { sign = "_", means = "a crossing: 0 goes right, all else goes left", eg = "`0_` goes right" },
+  { sign = ":", means = "copy the top", eg = "" },
+  { sign = "$", means = "throw the top away", eg = "" },
+  { sign = "`", means = "is the lower one greater? 1 or 0", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A crossing `_` takes the top number and decides: *if it is 0, go right, otherwise go left*.
+
+The walker carries a 0 down to the crossing. So it goes right, finds the 8, prints it, and stops.
+
+If it carried a 1, it would go left, over the edge, and come back in from the right side.'''
+[lesson.step.demo]
+lang = "befunge"
+program = '''0v
+ _8.@'''
 
 [[lesson.step]]
 kind = "predict"
@@ -166,6 +231,7 @@ program = '''5v
 
 [[lesson.step]]
 kind = "code"
+task = '''On the right of the crossing: put 0, print, stop. On the far right end, written backwards: put 1, print, so that a walker who goes left finds them.'''
 lang = "befunge"
 say = '''Now yours. Read a number with `&`. If it is zero, print 0. For everything else, print 1.'''
 starter = '''&v
@@ -199,6 +265,7 @@ program = '''73`.@'''
 
 [[lesson.step]]
 kind = "code"
+task = '''Read a number, copy it, compare the copy with 5, and go down to a crossing. To the left: print the number. To the right: throw it away and print 5.'''
 lang = "befunge"
 say = '''Put it all together. Read a number. If it is greater than 5, print it. Otherwise print 5.
 
@@ -234,6 +301,29 @@ id = "circle"
 title = "Walking in circles"
 question = "What does a loop look like from above?"
 outro = "Your code is a map, and your data is on a pile. What if the code could reach for the map?"
+tools = [
+  { sign = "> < ^ v", means = "turn: right, left, up, down", eg = "`v` walks down" },
+  { sign = "0 to 9", means = "put this number on the pile", eg = "`5`" },
+  { sign = ".", means = "take the top, print it as a number", eg = "`5.` prints 5" },
+  { sign = "@", means = "stop", eg = "" },
+  { sign = ":", means = "copy the top", eg = "" },
+  { sign = "_", means = "0 goes right, all else goes left", eg = "" },
+  { sign = ",", means = "print the top as a character", eg = "" },
+  { sign = "\"", means = "text mode, until the next \"", eg = "`\"hi\"`" },
+  { sign = "#", means = "jump over the next square", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A loop is a road that comes back to its own beginning.
+
+The walker starts with a 2. On the top line it prints a copy and takes one away. Then it goes down to the crossing. If the number is not 0 yet, it goes left, and up again to the start.
+
+Watch it make two rounds, and leave at 0.'''
+[lesson.step.demo]
+lang = "befunge"
+program = '''2>:.1-:v
+ ^     _@'''
 
 [[lesson.step]]
 kind = "predict"
@@ -255,6 +345,7 @@ program = '''3>:.1-:v
 
 [[lesson.step]]
 kind = "code"
+task = '''Copy the map from the last step, but read the first number with `&` in place of the 3.'''
 lang = "befunge"
 say = '''Read a number n and count down to 1, with your own circle. For 4, print `4 3 2 1`.'''
 starter = '''&'''
@@ -271,6 +362,7 @@ out = "1"
 
 [[lesson.step]]
 kind = "code"
+task = '''Print yes. Put the three letters on the pile in text mode, backwards, then print three times with `,` and stop.'''
 lang = "befunge"
 say = '''Text now. With `"` the walker enters text mode: every square is put on the pile as a character, until the next `"`. And `,` prints the top as a character.
 
@@ -300,6 +392,7 @@ program = '''1#2.@'''
 
 [[lesson.step]]
 kind = "code"
+task = '''Print regex with one comma. First a 0 as a guard, then the text backwards, then the line `>:#,_@`.'''
 lang = "befunge"
 say = '''Put it together: a text and a circle. Print `regex` with only *one* comma in your program.
 
@@ -327,6 +420,25 @@ question = "What if a program could rewrite itself?"
 outro = '''Code is data, and data is code. You have seen it with your own eyes.
 
 There is one world left. It takes away the tape, the pile, the map, the names, and the numbers. What remains?'''
+tools = [
+  { sign = "> < ^ v", means = "turn: right, left, up, down", eg = "`v` walks down" },
+  { sign = "0 to 9", means = "put this number on the pile", eg = "`5`" },
+  { sign = ".", means = "take the top, print it as a number", eg = "`5.` prints 5" },
+  { sign = "@", means = "stop", eg = "" },
+  { sign = "g", means = "get: takes column, then row", eg = "`00g` gets the first square" },
+  { sign = "p", means = "put: takes value, column, row", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''`g` looks at a square of the map and puts its character on the pile. It needs two numbers first: the column, then the row, both counted from 0.
+
+The program is `10g,@`. Column 1, row 0. That square holds the character `0`, the second one in the line. So it prints `0`.
+
+The program just read its own text.'''
+[lesson.step.demo]
+lang = "befunge"
+program = '''10g,@'''
 
 [[lesson.step]]
 kind = "ask"
@@ -357,6 +469,7 @@ program = '''"9"60p1.@'''
 
 [[lesson.step]]
 kind = "code"
+task = '''Get the character at column 0, row 0 with `g`, print it with `,` and stop.'''
 lang = "befunge"
 say = '''A program that reads itself. Print the first character of your own source, whatever it is, by *looking it up* on the map with `g`.
 

@@ -98,6 +98,26 @@ fn step(term: &Term) -> Option<Term> {
     step(x).map(|next| call((**f).clone(), next))
 }
 
+fn find_actor(term: &Term) -> Option<char> {
+    let Call(f, x) = term else { return None };
+    let mut head = &**f;
+    let mut given = 1;
+    while let Call(g, _) = head {
+        head = g;
+        given += 1;
+    }
+    match head {
+        Atom('I') => Some('I'),
+        Atom('K') if given >= 2 => Some('K'),
+        Atom('S') if given >= 3 => Some('S'),
+        _ => find_actor(f).or_else(|| find_actor(x)),
+    }
+}
+
+pub fn actor(text: &str) -> Option<char> {
+    find_actor(&parse(text).ok()?)
+}
+
 pub fn tidy(text: &str) -> String {
     parse(text).map_or_else(|_| text.trim().to_string(), |term| show(&term))
 }

@@ -9,6 +9,7 @@ pub enum Kind {
     Replace,
     Code,
     Define,
+    Watch,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -59,8 +60,23 @@ pub struct Demo {
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
+pub struct Tool {
+    pub sign: String,
+    pub means: String,
+    #[serde(default)]
+    pub eg: String,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct Step {
     pub kind: Kind,
+    #[serde(default)]
+    pub task: String,
+    #[serde(default)]
+    pub pattern: String,
+    #[serde(default)]
+    pub command: String,
     #[serde(default)]
     pub say: String,
     #[serde(default)]
@@ -105,6 +121,7 @@ pub struct Lesson {
     pub title: String,
     pub question: String,
     pub outro: String,
+    pub tools: Vec<Tool>,
     #[serde(rename = "step")]
     pub steps: Vec<Step>,
 }

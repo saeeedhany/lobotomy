@@ -8,6 +8,21 @@ id = "apply"
 title = "Give it something"
 question = "What is left, when you throw away everything?"
 outro = "One letter gives back, one letter forgets. Neither can do any work. The third one can."
+tools = [
+  { sign = "I x", means = "gives back x", eg = "`I a` becomes a" },
+  { sign = "K x y", means = "keeps x, drops y", eg = "`K a b` becomes a" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''Here you write letters in a row, and they turn into fewer letters by fixed rules. There are only two rules for now.
+
+`I x` becomes `x`. `K x y` becomes `x`: K keeps the first thing after it, and drops the second.
+
+Watch `K I a b`. First K acts, and takes the two things after it: I and a. It keeps the I. Then the I is alone with b.'''
+[lesson.step.demo]
+lang = "ski"
+program = '''K I a b'''
 
 [[lesson.step]]
 kind = "ask"
@@ -54,6 +69,7 @@ program = "K I a b"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write something that turns `x y z` into y. Start with K. It gets x as its second thing, and drops it. So what should K keep, that then keeps y and drops z?'''
 lang = "ski"
 say = '''Your turn. Your answer will be given `x y z`, so it stands in front like this: `answer x y z`. Only `y` may be left.
 
@@ -68,6 +84,7 @@ out = "y"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write something that turns `x y z` into z. Start with K, to drop x. What it keeps must then keep the second of two, and you saw that: `K I`. It needs brackets.'''
 lang = "ski"
 say = '''The same game, but only `z` may be left.'''
 forbid = ["S"]
@@ -98,6 +115,22 @@ id = "share"
 title = "The one that works"
 question = "What must a letter do, that K and I cannot?"
 outro = "S and K. You just made I from them, so it was never needed. Now let us build thoughts."
+tools = [
+  { sign = "I x", means = "gives back x", eg = "`I a` becomes a" },
+  { sign = "K x y", means = "keeps x, drops y", eg = "`K a b` becomes a" },
+  { sign = "S x y z", means = "becomes x z (y z)", eg = "`S a b c` becomes a c (b c)" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''The third letter, S, takes three things. `S x y z` becomes `x z (y z)`. Look at the z: it was there once, and now it is there *twice*.
+
+Watch `S K I a`. S copies the a: `K a (I a)`. Then K keeps its first thing, and drops the rest.
+
+Brackets make several letters act as one thing.'''
+[lesson.step.demo]
+lang = "ski"
+program = '''S K I a'''
 
 [[lesson.step]]
 kind = "ask"
@@ -134,6 +167,7 @@ program = "S K K x"
 
 [[lesson.step]]
 kind = "code"
+task = '''Write something that turns `x` into `x x`. Start with S, because it copies. Then choose two letters that leave their copy alone.'''
 lang = "ski"
 say = '''Build something that takes one thing and gives it to itself: from `x`, make `x x`.
 
@@ -159,6 +193,22 @@ id = "truth"
 title = "True and false"
 question = "Can you build a decision out of nothing?"
 outro = "You made logic. What about a loop? There is nothing here that could repeat. Is there?"
+tools = [
+  { sign = "I x", means = "gives back x", eg = "`I a` becomes a" },
+  { sign = "K x y", means = "keeps x, drops y", eg = "`K a b` becomes a" },
+  { sign = "S x y z", means = "becomes x z (y z)", eg = "`S a b c` becomes a c (b c)" },
+  { sign = "K", means = "is true: keeps the first of two", eg = "" },
+  { sign = "K I", means = "is false: keeps the second of two", eg = "" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''A decision is only a choice between two things. K always chooses the first: so K can be *true*. `K I` chooses the second: so that is *false*.
+
+Watch false choose between `a` and `b`. Put a truth value in front of two things, and it picks one. That is an if, with no if.'''
+[lesson.step.demo]
+lang = "ski"
+program = '''(K I) a b'''
 
 [[lesson.step]]
 kind = "ask"
@@ -180,6 +230,7 @@ hints = ["It was the thing that turned `a b` into `b`.", "Two letters. K is the 
 
 [[lesson.step]]
 kind = "code"
+task = '''Write something that turns `x y` into `y x`. This is hard, so take the hints. The shape is `S (K ...) K`, and the hole must give `S I`.'''
 lang = "ski"
 say = '''Build a swap: it gets `x y` and must make `y x`.
 
@@ -193,6 +244,7 @@ out = "y x"
 
 [[lesson.step]]
 kind = "code"
+task = '''Turn true into false, and false into true. Give the value two choices: false first, true second. The hints build it step by step.'''
 lang = "ski"
 say = '''Now `not`. It gets a truth value and gives back the other one. To check it, I add two things, `a` and `b`, to choose from.
 
@@ -235,6 +287,22 @@ outro = '''Look back. Text that finds text. Machines that stand. Rules that run 
 Six worlds, and it was the same thing every time: something small that changes, and a rule for what comes next. That is what computing is. You did not memorise it, you met it, again and again.
 
 The operation was a success. Nothing of the old brain is left.'''
+tools = [
+  { sign = "I x", means = "gives back x", eg = "`I a` becomes a" },
+  { sign = "K x y", means = "keeps x, drops y", eg = "`K a b` becomes a" },
+  { sign = "S x y z", means = "becomes x z (y z)", eg = "`S a b c` becomes a c (b c)" },
+]
+
+[[lesson.step]]
+kind = "watch"
+say = '''One more look at S, because you need it now. `S (K f) g x` becomes `f (g x)`: first g gets the x, then f gets the result.
+
+Watch how. S hands the x to both sides. On the left, K drops it, and only f is left. On the right, g keeps it.
+
+So `S (K f) g` means: do g, and then f.'''
+[lesson.step.demo]
+lang = "ski"
+program = '''S (K f) g x'''
 
 [[lesson.step]]
 kind = "predict"
@@ -263,6 +331,7 @@ right = true
 
 [[lesson.step]]
 kind = "code"
+task = '''Build two: it turns `f x` into `f (f x)`. The piece `S (K S) K` puts one thing after another. Use S and I to give it the same f twice.'''
 lang = "ski"
 say = '''The final operation. Build the number two: it gets `f x` and must make `f (f x)`. A number is how often you do something.
 

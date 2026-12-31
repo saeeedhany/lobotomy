@@ -30,6 +30,34 @@ pub fn spans(pattern: &str, text: &str) -> Result<Vec<Span>, String> {
     Ok(found)
 }
 
+pub type Try = (usize, Option<usize>);
+
+pub fn walk(pattern: &str, text: &str) -> Vec<Try> {
+    let Ok(regex) = build(pattern) else {
+        return Vec::new();
+    };
+    let mut tries = Vec::new();
+    let mut base = 0;
+    for line in text.split('\n') {
+        let mut free = 0;
+        for (at, _) in line.char_indices() {
+            if at < free {
+                continue;
+            }
+            let hit = regex
+                .find_from_pos(line, at)
+                .ok()
+                .flatten()
+                .filter(|hit| hit.start() == at)
+                .map(|hit| hit.end());
+            tries.push((base + at, hit.map(|end| base + end)));
+            free = hit.unwrap_or(0);
+        }
+        base += line.len() + 1;
+    }
+    tries
+}
+
 pub struct Swap {
     pub pattern: String,
     with: String,
@@ -134,6 +162,14 @@ mod tests {
         assert_eq!(swap("s#/#.#g", "a/b").unwrap(), "a.b");
         assert!(swap("s/a/b", "a").is_err());
         assert!(swap(r"s/a/\1/", "a").is_err());
+    }
+
+    #[test]
+    fn walks_like_the_engine() {
+        assert_eq!(
+            walk("ab", "aab\nab"),
+            [(0, None), (1, Some(3)), (4, Some(6))]
+        );
     }
 
     #[test]
