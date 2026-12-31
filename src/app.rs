@@ -1,20 +1,23 @@
-use crate::content::{self, Kind, Lang, Step, Tool, Track};
+use crate::content::{self, Kind, Lang, Patient, Step, Tool, Track};
 use crate::editor::Editor;
 use crate::judge;
 use crate::lang::{self, Run};
 use crate::pattern::{self, Try};
 use crate::save::Save;
+use crate::theme::{self, THEMES};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::cell::Cell;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const FULL: u8 = 10;
-pub const MENU: [&str; 5] = [
+pub const MENU: [&str; 7] = [
     "Continue",
     "The six worlds",
+    "Intensive care",
     "Shock therapy",
     "Codex",
     "Free lab",
+    "Themes",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -26,6 +29,8 @@ pub enum Screen {
     Blackout,
     Codex,
     Lab,
+    Ward,
+    Themes,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -147,6 +152,9 @@ pub struct Play {
     pub tape: Tape,
     pub leaving: bool,
     pub hurt: u8,
+    pub patient: Option<usize>,
+    pub tries: usize,
+    pub won: Option<u64>,
     pub homes: Vec<(usize, usize)>,
     pub book: Option<usize>,
     pub scroll: Option<usize>,
@@ -243,6 +251,10 @@ pub struct Lab {
 
 pub struct App {
     pub tracks: Vec<Track>,
+    pub patients: Vec<Patient>,
+    pub ward: usize,
+    pub theme: usize,
+    pub since: u64,
     pub save: Save,
     pub screen: Screen,
     pub tick: u64,
@@ -282,8 +294,13 @@ impl App {
             .duration_since(UNIX_EPOCH)
             .map_or(7, |t| t.as_nanos() as u64)
             | 1;
+        theme::wear(theme::find(&save.theme));
         let mut app = App {
             tracks: content::load(),
+            patients: content::patients(),
+            ward: 0,
+            theme: theme::worn(),
+            since: 0,
             save,
             screen: Screen::Title,
             tick: 0,
@@ -423,6 +440,9 @@ impl App {
             tape: Tape::default(),
             leaving: false,
             hurt: 0,
+            patient: None,
+            tries: 0,
+            won: None,
             homes,
             book: None,
             scroll: None,
@@ -445,6 +465,7 @@ impl App {
         play.solved = matches!(step.kind, Kind::Define | Kind::Watch);
         play.revealed = false;
         play.tape = Tape::default();
+        play.won = None;
         play.leaving = false;
         play.book = None;
         if step.kind == Kind::Watch {
@@ -540,6 +561,20 @@ impl App {
             return;
         }
         self.notice.clear();
+        let place = |app: &App| (app.screen, app.play.as_ref().map(|play| play.at));
+        let before = place(self);
+        self.route(key);
+        if place(self) != before {
+            self.since = self.tick;
+        }
+    }
+
+    fn route(&mut self, key: KeyEvent) {
+        if key.code == KeyCode::F(2) && self.screen != Screen::Themes {
+            self.choose_theme((theme::worn() + 1) % THEMES.len());
+            self.notice = format!("Theme: {}", theme::look().name);
+            return;
+        }
         match self.screen {
             Screen::Title => self.title_key(key.code),
             Screen::Map => self.map_key(key.code),
@@ -548,6 +583,8 @@ impl App {
             Screen::Blackout => self.blackout_key(key.code),
             Screen::Codex => self.codex_key(key.code),
             Screen::Lab => self.lab_key(key),
+            Screen::Ward => self.ward_key(key.code),
+            Screen::Themes => self.themes_key(key.code),
         }
     }
 
@@ -564,11 +601,81 @@ impl App {
                     None => self.screen = Screen::Map,
                 },
                 1 => self.screen = Screen::Map,
-                2 => self.shock(),
-                3 => self.screen = Screen::Codex,
-                _ => self.screen = Screen::Lab,
+                2 => self.screen = Screen::Ward,
+                3 => self.shock(),
+                4 => self.screen = Screen::Codex,
+                5 => self.screen = Screen::Lab,
+                _ => {
+                    self.theme = theme::worn();
+                    self.screen = Screen::Themes;
+                }
             },
             _ => {}
+        }
+    }
+
+    fn choose_theme(&mut self, at: usize) {
+        theme::wear(at);
+        self.theme = at;
+        self.save.theme = theme::look().id.to_string();
+        if let Err(error) = self.save.write() {
+            self.notice = format!("I could not save your theme: {error}");
+        }
+    }
+
+    fn themes_key(&mut self, key: KeyCode) {
+        let count = THEMES.len();
+        match key {
+            KeyCode::Up | KeyCode::Char('k') => self.theme = (self.theme + count - 1) % count,
+            KeyCode::Down | KeyCode::Char('j') => self.theme = (self.theme + 1) % count,
+            KeyCode::Enter => {
+                self.choose_theme(self.theme);
+                self.screen = Screen::Title;
+            }
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.theme = theme::find(&self.save.theme);
+                self.screen = Screen::Title;
+            }
+            _ => {}
+        }
+        theme::wear(self.theme);
+    }
+
+    pub fn par(&self, at: usize) -> usize {
+        let step = &self.patients[at].step;
+        judge::size(step, &step.solution)
+    }
+
+    pub fn rescued(&self, at: usize) -> Option<usize> {
+        self.save.saved.get(&self.patients[at].id).copied()
+    }
+
+    fn ward_key(&mut self, key: KeyCode) {
+        let count = self.patients.len();
+        let world = self.patients[self.ward].world;
+        let first = |world: usize| self.patients.iter().position(|p| p.world == world);
+        match key {
+            KeyCode::Esc | KeyCode::Char('q') => self.screen = Screen::Title,
+            KeyCode::Up | KeyCode::Char('k') => self.ward = (self.ward + count - 1) % count,
+            KeyCode::Down | KeyCode::Char('j') => self.ward = (self.ward + 1) % count,
+            KeyCode::Right | KeyCode::Tab | KeyCode::Char('l') => {
+                self.ward = first((world + 1) % 6).unwrap_or(0);
+            }
+            KeyCode::Left | KeyCode::BackTab | KeyCode::Char('h') => {
+                self.ward = first((world + 5) % 6).unwrap_or(0);
+            }
+            KeyCode::Enter => self.operate(self.ward),
+            _ => {}
+        }
+    }
+
+    pub fn operate(&mut self, at: usize) {
+        self.ward = at;
+        let patient = self.patients[at].clone();
+        let last = self.tracks[patient.world].lessons.len() - 1;
+        self.begin(None, vec![patient.step], vec![(patient.world, last)]);
+        if let Some(play) = &mut self.play {
+            play.patient = Some(at);
         }
     }
 
@@ -737,12 +844,16 @@ impl App {
         if key.code == KeyCode::Esc {
             if play.tape.watch && !play.solved {
                 play.tape.watch = false;
-            } else if leaving {
+            } else if leaving || (play.patient.is_some() && play.solved) {
+                self.screen = if play.patient.is_some() {
+                    Screen::Ward
+                } else {
+                    Screen::Map
+                };
                 self.play = None;
-                self.screen = Screen::Map;
             } else {
                 play.leaving = true;
-                self.notice = "Leave this lesson? Press esc again. You will start it over.".into();
+                self.notice = "Leave? Press esc again. You will start this one over.".into();
             }
             return;
         }
@@ -776,6 +887,11 @@ impl App {
         if play.solved {
             if key.code == KeyCode::Enter {
                 self.advance();
+            } else if key.code == KeyCode::Char('r') && play.patient.is_some() {
+                play.solved = false;
+                play.won = None;
+                play.tape = Tape::default();
+                play.say(Voice::Doctor, "Again, then. What can you cut away?");
             }
             return;
         }
@@ -816,8 +932,11 @@ impl App {
 
     fn hit(&mut self, amount: u8) {
         let Some(play) = &mut self.play else { return };
-        play.cells = play.cells.saturating_sub(amount);
         play.hurt = 10;
+        if play.patient.is_some() {
+            return;
+        }
+        play.cells = play.cells.saturating_sub(amount);
         if play.cells == 0 {
             self.screen = Screen::Blackout;
         }
@@ -834,6 +953,7 @@ impl App {
         if option.right {
             play.say(Voice::Right, option.reply);
             play.solved = true;
+            play.won = Some(self.tick);
         } else {
             play.struck[at] = true;
             play.turn(1);
@@ -873,10 +993,32 @@ impl App {
         if verdict.right {
             play.solved = true;
             play.revealed = true;
-            play.say(Voice::Right, verdict.reply);
+            play.won = Some(self.tick);
+            let Some(at) = play.patient else {
+                play.say(Voice::Right, verdict.reply);
+                return;
+            };
+            let size = judge::size(&step, &answer);
+            let par = judge::size(&step, &step.solution);
+            let score = match size.cmp(&par) {
+                std::cmp::Ordering::Less => {
+                    format!("*{size} symbols.* Mine has {par}. You beat the doctor.")
+                }
+                std::cmp::Ordering::Equal => {
+                    format!("*{size} symbols*, exactly as many as mine. A perfect cut.")
+                }
+                std::cmp::Ordering::Greater => format!(
+                    "*{size} symbols.* It can be done with {par}. Press `r` to cut deeper, or move on."
+                ),
+            };
+            play.say(Voice::Right, format!("{}\n\n{score}", verdict.reply));
+            if let Err(error) = self.save.rescue(&self.patients[at].id, size) {
+                self.notice = format!("I could not save your progress: {error}");
+            }
         } else {
             play.say(Voice::Wrong, verdict.reply);
             if !verdict.free {
+                play.tries += 1;
                 self.hit(1);
             }
         }
@@ -892,7 +1034,14 @@ impl App {
             );
             return;
         }
-        let cost = u8::from(play.cells > 1 && play.hints > 0);
+        if play.patient.is_some() && play.hints >= step.hints.len() {
+            play.say(
+                Voice::Hint,
+                "That was all I can tell you. In here nobody gives you the answer.",
+            );
+            return;
+        }
+        let cost = u8::from(play.cells > 1 && play.hints > 0 && play.patient.is_none());
         if let Some(hint) = step.hints.get(play.hints) {
             play.say(Voice::Hint, hint.clone());
             play.cells -= cost;
@@ -919,6 +1068,12 @@ impl App {
         if play.at + 1 < play.steps.len() {
             play.at += 1;
             self.set_step();
+            return;
+        }
+        if play.patient.is_some() {
+            self.play = None;
+            self.ward = (self.ward + 1) % self.patients.len();
+            self.screen = Screen::Ward;
             return;
         }
         let (place, cells) = (play.place, play.cells);

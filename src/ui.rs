@@ -6,33 +6,15 @@ use crate::explain;
 use crate::judge;
 use crate::lang::{End, Run, Shot};
 use crate::pattern::{self, Span as Hit, Try};
+use crate::theme::{THEMES, look};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Padding, Paragraph};
 
-const BG: Color = Color::Rgb(17, 14, 24);
-const RAISED: Color = Color::Rgb(38, 32, 54);
-const EDGE: Color = Color::Rgb(68, 58, 92);
-const DIM: Color = Color::Rgb(135, 124, 160);
-const GOOD: Color = Color::Rgb(126, 232, 162);
-const GOOD_DARK: Color = Color::Rgb(86, 196, 130);
-const GOLD: Color = Color::Rgb(255, 209, 102);
-pub const TEXT: Color = Color::Rgb(232, 226, 244);
-pub const FLESH: Color = Color::Rgb(255, 140, 180);
-pub const FLESH_DARK: Color = Color::Rgb(176, 78, 124);
-pub const BLOOD: Color = Color::Rgb(255, 88, 104);
-
 pub fn track_color(track: usize) -> Color {
-    match track {
-        0 => Color::Rgb(255, 140, 180),
-        1 => Color::Rgb(124, 213, 245),
-        2 => Color::Rgb(255, 209, 102),
-        3 => Color::Rgb(255, 150, 104),
-        4 => Color::Rgb(126, 232, 162),
-        _ => Color::Rgb(188, 154, 255),
-    }
+    look().tracks[track.min(5)]
 }
 
 fn fg(color: Color) -> Style {
@@ -44,18 +26,23 @@ fn bold(color: Color) -> Style {
 }
 
 fn code_style() -> Style {
-    Style::new().fg(GOLD).bg(RAISED)
+    Style::new().fg(look().gold).bg(look().raised)
 }
 
 fn panel(title: &str, color: Color) -> Block<'static> {
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(fg(color))
+        .style(Style::new().bg(look().card))
         .padding(Padding::horizontal(1));
     if title.is_empty() {
         block
     } else {
-        let tint = if color == EDGE { DIM } else { color };
+        let tint = if color == look().edge {
+            look().dim
+        } else {
+            color
+        };
         block.title(Span::styled(format!(" {title} "), bold(tint)))
     }
 }
@@ -142,35 +129,68 @@ fn plain(text: &str, style: Style) -> Vec<Line<'static>> {
         .collect()
 }
 
+fn bar(frame: &mut Frame, area: Rect) {
+    frame.render_widget(Block::new().style(Style::new().bg(look().card)), area);
+}
+
 fn keys(frame: &mut Frame, area: Rect, color: Color, pairs: &[(&str, &str)]) {
+    bar(frame, area);
+    let need: usize = pairs
+        .iter()
+        .map(|(key, what)| key.chars().count() + what.chars().count() + 6)
+        .sum();
+    let gap = if need < usize::from(area.width) {
+        "   "
+    } else {
+        " "
+    };
     let mut spans = vec![Span::raw(" ")];
-    for (key, what) in pairs {
+    for (at, (key, what)) in pairs.iter().enumerate() {
+        let style = if at == 0 {
+            Style::new().fg(look().ink).bg(color)
+        } else {
+            Style::new().fg(color).bg(look().raised)
+        };
         spans.push(Span::styled(
             format!(" {key} "),
-            Style::new().fg(BG).bg(color).add_modifier(Modifier::BOLD),
+            style.add_modifier(Modifier::BOLD),
         ));
-        spans.push(Span::styled(format!(" {what}   "), fg(DIM)));
+        spans.push(Span::styled(format!(" {what}{gap}"), fg(look().dim)));
     }
     frame.render_widget(Line::from(spans), area);
+}
+
+fn progress(done: usize, total: usize, width: usize, color: Color) -> Vec<Span<'static>> {
+    let full = (done * width).div_ceil(total.max(1)).min(width);
+    vec![
+        Span::styled("━".repeat(full), fg(color)),
+        Span::styled("━".repeat(width - full), fg(look().raised)),
+    ]
 }
 
 fn dots(cells: u8, color: Color) -> Vec<Span<'static>> {
     vec![
         Span::styled("●".repeat(cells.into()), fg(color)),
-        Span::styled("○".repeat((FULL - cells.min(FULL)).into()), fg(EDGE)),
+        Span::styled("○".repeat((FULL - cells.min(FULL)).into()), fg(look().edge)),
     ]
 }
 
 pub fn draw(frame: &mut Frame, app: &App) {
     let area = frame.area();
-    frame.render_widget(Block::new().style(Style::new().bg(BG).fg(TEXT)), area);
+    frame.render_widget(
+        Block::new().style(Style::new().bg(look().bg).fg(look().text)),
+        area,
+    );
     if area.width < 76 || area.height < 22 {
         let text = format!(
             "This needs a bit more room.\n{} x {} now, 76 x 22 at least.",
             area.width, area.height
         );
         let middle = center(area, area.width, 2);
-        frame.render_widget(Paragraph::new(text).centered().style(fg(FLESH)), middle);
+        frame.render_widget(
+            Paragraph::new(text).centered().style(fg(look().flesh)),
+            middle,
+        );
         return;
     }
     let [body, foot] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
@@ -182,10 +202,25 @@ pub fn draw(frame: &mut Frame, app: &App) {
         Screen::Blackout => blackout(frame, app, body, foot),
         Screen::Codex => codex(frame, app, body, foot),
         Screen::Lab => lab(frame, app, body, foot),
+        Screen::Ward => ward(frame, app, body, foot),
+        Screen::Themes => themes(frame, app, body, foot),
+    }
+    if matches!(app.screen, Screen::Title | Screen::Done | Screen::Blackout) {
+        art::dust(frame.buffer_mut(), body, app.tick);
+    }
+    let won = app.play.as_ref().and_then(|play| play.won);
+    if let (Screen::Lesson, Some(won)) = (app.screen, won) {
+        art::confetti(frame.buffer_mut(), body, app.tick - won);
+    }
+    if app.screen == Screen::Done {
+        art::confetti(frame.buffer_mut(), body, app.tick - app.since);
+    }
+    if app.since > 0 {
+        art::dissolve(frame.buffer_mut(), body, app.tick - app.since);
     }
     if !app.notice.is_empty() {
         frame.render_widget(ratatui::widgets::Clear, foot);
-        let line = Line::styled(format!("  {}", app.notice), bold(GOLD)).bg_all();
+        let line = Line::styled(format!("  {}", app.notice), bold(look().gold)).bg_all();
         frame.render_widget(line, foot);
     }
 }
@@ -196,7 +231,7 @@ trait BgAll {
 
 impl BgAll for Line<'static> {
     fn bg_all(self) -> Self {
-        self.style(Style::new().bg(RAISED))
+        self.style(Style::new().bg(look().raised))
     }
 }
 
@@ -238,7 +273,7 @@ fn title(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     art::logo(frame.buffer_mut(), logo_at.0, logo_at.1, app.tick);
     let (done, total) = (app.finished(), app.total());
     let mut lines = vec![
-        Line::styled("lose your old brain, one symbol at a time", fg(DIM)),
+        Line::styled("lose your old brain, one symbol at a time", fg(look().dim)),
         Line::raw(""),
     ];
     for (at, item) in MENU.iter().enumerate() {
@@ -251,8 +286,12 @@ fn title(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
                 None => "everything is done. walk around".into(),
             },
             1 => format!("{done} of {total} lessons"),
-            2 => "six random things you should know".into(),
-            3 => {
+            2 => {
+                let saved = (0..app.patients.len()).filter(|n| app.rescued(*n).is_some());
+                format!("{} of {} hard cases", saved.count(), app.patients.len())
+            }
+            3 => "six random things you should know".into(),
+            4 => {
                 let terms = app.terms();
                 format!(
                     "{} of {} definitions",
@@ -260,23 +299,48 @@ fn title(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
                     terms.len()
                 )
             }
-            _ => "six languages, no questions".into(),
+            5 => "six languages, no questions".into(),
+            _ => look().name.into(),
         };
-        lines.push(Line::from(vec![
-            Span::styled(if here { " ▸ " } else { "   " }, bold(FLESH)),
+        let mut line = Line::from(vec![
+            Span::styled(if here { "▌ " } else { "  " }, bold(look().flesh)),
             Span::styled(
-                format!("{item:<16}"),
-                if here { bold(TEXT) } else { fg(DIM) },
+                format!("{item:<17}"),
+                if here {
+                    bold(look().text)
+                } else {
+                    fg(look().text)
+                },
             ),
-            Span::styled(extra, fg(if here { FLESH } else { DIM })),
-        ]));
+            Span::styled(extra, fg(if here { look().flesh } else { look().dim })),
+        ]);
+        if here {
+            let spare = usize::from(menu_at.width).saturating_sub(line.width());
+            line.spans.push(Span::raw(" ".repeat(spare)));
+            line = line.style(Style::new().bg(look().raised));
+        }
+        lines.push(line);
+    }
+    if usize::from(menu_at.height) >= lines.len() + 3 {
+        let width = usize::from(menu_at.width);
+        lines.push(Line::raw(""));
+        lines.push(Line::from(progress(done, total, width, look().flesh)));
+        lines.push(Line::styled(
+            format!("{}% of your old brain is gone", done * 100 / total),
+            fg(look().dim),
+        ));
     }
     frame.render_widget(Paragraph::new(lines), menu_at);
     keys(
         frame,
         foot,
-        FLESH,
-        &[("↑ ↓", "choose"), ("enter", "go"), ("q", "quit")],
+        look().flesh,
+        &[
+            ("enter", "go"),
+            ("↑ ↓", "choose"),
+            ("F2", "next theme"),
+            ("q", "quit"),
+        ],
     );
 }
 
@@ -290,7 +354,7 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     ])
     .areas(body);
 
-    let inner = boxed(frame, left, "worlds", EDGE);
+    let inner = boxed(frame, left, "worlds", look().edge);
     let mut lines = Vec::new();
     for (at, track) in app.tracks.iter().enumerate() {
         let here = at == app.track;
@@ -299,15 +363,18 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         let tint = track_color(at);
         lines.push(Line::from(vec![
             Span::styled(if here { "▌ " } else { "  " }, fg(tint)),
-            Span::styled(track.name.clone(), if here { bold(tint) } else { fg(TEXT) }),
+            Span::styled(
+                track.name.clone(),
+                if here { bold(tint) } else { fg(look().text) },
+            ),
         ]));
         let width = usize::from(inner.width.saturating_sub(8)).max(4);
         let full = done * width / count;
         lines.push(Line::from(vec![
             Span::styled(if here { "▌ " } else { "  " }, fg(tint)),
             Span::styled("━".repeat(full), fg(tint)),
-            Span::styled("━".repeat(width - full), fg(RAISED)),
-            Span::styled(format!(" {done}/{count}"), fg(DIM)),
+            Span::styled("━".repeat(width - full), fg(look().raised)),
+            Span::styled(format!(" {done}/{count}"), fg(look().dim)),
         ]));
         if inner.height >= 18 {
             lines.push(Line::raw(""));
@@ -317,8 +384,8 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
 
     let track = &app.tracks[app.track];
     let inner = boxed(frame, middle, &track.name.to_lowercase(), color);
-    let mut about = vec![Line::styled(track.tagline.clone(), bold(TEXT))];
-    about.extend(rich(&track.about, inner.width, fg(DIM), color));
+    let mut about = vec![Line::styled(track.tagline.clone(), bold(look().text))];
+    about.extend(rich(&track.about, inner.width, fg(look().dim), color));
     let about_height = about.len() as u16 + 1;
     let [head, list, detail] = Layout::vertical([
         Constraint::Length(about_height),
@@ -335,13 +402,13 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         let open = app.open(app.track, at);
         let (mark, tint) = match (best, open) {
             (Some(_), _) => ("●", color),
-            (None, true) => ("◉", GOLD),
-            (None, false) => ("○", EDGE),
+            (None, true) => ("◉", look().gold),
+            (None, false) => ("○", look().edge),
         };
         let style = match (here, open) {
-            (true, _) => bold(TEXT).bg(RAISED),
-            (false, true) => fg(TEXT),
-            (false, false) => fg(DIM),
+            (true, _) => bold(look().text).bg(look().raised),
+            (false, true) => fg(look().text),
+            (false, false) => fg(look().dim),
         };
         let mut spans = vec![
             Span::styled(if here { "▸ " } else { "  " }, bold(color)),
@@ -351,14 +418,14 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         if let Some(cells) = best {
             spans.push(Span::styled(
                 format!("  {}", if cells == FULL { "★ flawless" } else { "" }),
-                fg(GOLD),
+                fg(look().gold),
             ));
         }
         lines.push(Line::from(spans));
         if airy && at + 1 < track.lessons.len() {
             lines.push(Line::styled(
                 "  │",
-                fg(if best.is_some() { color } else { RAISED }),
+                fg(if best.is_some() { color } else { look().raised }),
             ));
         }
     }
@@ -371,7 +438,7 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     let mut info = rich(
         &lesson.question,
         if wide { right.width - 4 } else { detail.width },
-        bold(TEXT),
+        bold(look().text),
         color,
     );
     info.push(Line::raw(""));
@@ -383,13 +450,13 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         .collect();
     match app.best(app.track, app.lesson) {
         Some(cells) => {
-            let mut line = vec![Span::styled("best  ", fg(DIM))];
-            line.extend(dots(cells, FLESH));
+            let mut line = vec![Span::styled("best  ", fg(look().dim))];
+            line.extend(dots(cells, look().flesh));
             info.push(Line::from(line));
             for word in words {
                 info.push(Line::from(vec![
                     Span::styled("◆ ", fg(color)),
-                    Span::styled(word.to_string(), fg(TEXT)),
+                    Span::styled(word.to_string(), fg(look().text)),
                 ]));
             }
         }
@@ -400,11 +467,11 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
                 words.len(),
                 if words.len() == 1 { "word" } else { "words" }
             ),
-            fg(DIM),
+            fg(look().dim),
         )),
     }
     if wide {
-        let inner = boxed(frame, right, "this room", EDGE);
+        let inner = boxed(frame, right, "this room", look().edge);
         let art_height = inner.height.saturating_sub(12).min(17);
         let [top, bottom] =
             Layout::vertical([Constraint::Length(art_height), Constraint::Fill(1)]).areas(inner);
@@ -426,9 +493,9 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         foot,
         color,
         &[
+            ("enter", "go in"),
             ("← →", "world"),
             ("↑ ↓", "room"),
-            ("enter", "go in"),
             ("esc", "back"),
         ],
     );
@@ -436,7 +503,11 @@ fn map(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
 
 fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     let Some(play) = &app.play else { return };
-    let color = play.place.map_or(GOLD, |(t, _)| track_color(t));
+    let color = match (play.place, play.patient) {
+        (Some((t, _)), _) => track_color(t),
+        (_, Some(at)) => track_color(app.patients[at].world),
+        _ => look().gold,
+    };
     let step = play.step();
     let [head, _, main] = Layout::vertical([
         Constraint::Length(1),
@@ -449,13 +520,23 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     match play.place {
         Some((t, l)) => {
             left.push(Span::styled(app.tracks[t].name.clone(), bold(color)));
-            left.push(Span::styled("  ›  ", fg(EDGE)));
+            left.push(Span::styled("  ›  ", fg(look().edge)));
             left.push(Span::styled(
                 app.tracks[t].lessons[l].title.clone(),
-                bold(TEXT),
+                bold(look().text),
             ));
         }
-        None => left.push(Span::styled("Shock therapy", bold(color))),
+        None => match play.patient {
+            Some(at) => {
+                left.push(Span::styled("Intensive care", bold(color)));
+                left.push(Span::styled("  ›  ", fg(look().edge)));
+                left.push(Span::styled(
+                    app.patients[at].title.clone(),
+                    bold(look().text),
+                ));
+            }
+            None => left.push(Span::styled("Shock therapy", bold(color))),
+        },
     }
     left.push(Span::raw("   "));
     left.push(Span::styled(
@@ -466,7 +547,10 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             Kind::Define => " new word ",
             Kind::Regex | Kind::Replace | Kind::Code => " your turn ",
         },
-        Style::new().fg(BG).bg(color).add_modifier(Modifier::BOLD),
+        Style::new()
+            .fg(look().ink)
+            .bg(color)
+            .add_modifier(Modifier::BOLD),
     ));
     let mut right = Vec::new();
     for at in 0..play.steps.len() {
@@ -474,20 +558,41 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             "━━",
             fg(match at {
                 a if a < play.at || (a == play.at && play.solved) => color,
-                a if a == play.at => TEXT,
-                _ => RAISED,
+                a if a == play.at => look().text,
+                _ => look().raised,
             }),
         ));
         right.push(Span::raw(" "));
     }
     right.push(Span::raw("    "));
     let hurt = play.hurt > 0 && play.hurt / 2 % 2 == 0;
-    right.extend(dots(play.cells, if hurt { BLOOD } else { FLESH }));
-    right.push(Span::styled(" cells  ", fg(DIM)));
+    right.extend(dots(
+        play.cells,
+        if hurt { look().blood } else { look().flesh },
+    ));
+    right.push(Span::styled(" cells  ", fg(look().dim)));
+    if let Some(at) = play.patient {
+        let size = judge::size(step, &play.editor.text());
+        let par = app.par(at);
+        let tint = if size > par { look().gold } else { look().good };
+        right = vec![
+            Span::styled("size ", fg(look().dim)),
+            Span::styled(size.to_string(), bold(tint)),
+            Span::styled(format!("   doctor {par}"), fg(look().dim)),
+        ];
+        if let Some(best) = app.rescued(at) {
+            right.push(Span::styled(format!("   you {best}"), fg(look().dim)));
+        }
+        right.push(Span::styled(
+            format!("   mistakes {}  ", play.tries),
+            fg(look().dim),
+        ));
+    }
+    bar(frame, head);
     let right = Line::from(right);
     let room = usize::from(head.width).saturating_sub(right.width() + 1);
     let mut left = Line::from(left);
-    if left.width() > room && play.place.is_some() {
+    if left.width() > room && (play.place.is_some() || play.patient.is_some()) {
         left.spans.drain(1..3);
     }
     if left.width() > room {
@@ -523,7 +628,7 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         let height = (lines.len() as u16 + 2).min(talk.height / 2);
         let [talk, box_at] =
             Layout::vertical([Constraint::Fill(1), Constraint::Length(height)]).areas(talk);
-        let inner = boxed(frame, box_at, "your tools", EDGE);
+        let inner = boxed(frame, box_at, "your tools", look().edge);
         frame.render_widget(Paragraph::new(lines), inner);
         talk
     } else {
@@ -544,11 +649,20 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         art::brain(frame.buffer_mut(), brain, app.tick, &rewired(app));
     }
     let work = if pinned {
-        let lines = rich(&step.task, work.width.saturating_sub(4), fg(TEXT), color);
+        let lines = rich(
+            &step.task,
+            work.width.saturating_sub(4),
+            fg(look().text),
+            color,
+        );
         let height = lines.len() as u16 + 2;
         let [top, rest] =
             Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(work);
-        let edge = if play.solved { GOOD } else { GOLD };
+        let edge = if play.solved {
+            look().good
+        } else {
+            look().gold
+        };
         let inner = boxed(frame, top, "your job", edge);
         frame.render_widget(Paragraph::new(lines), inner);
         rest
@@ -570,6 +684,9 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         hints.push(("enter", "play"));
     } else if play.solved {
         hints.push(("enter", "go on"));
+        if play.patient.is_some() {
+            hints.push(("r", "cut deeper"));
+        }
     } else if step.kind == Kind::Ask {
         hints.extend([("↑ ↓", "choose"), ("enter", "say it")]);
     } else {
@@ -578,7 +695,7 @@ fn lesson(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         } else {
             ("enter", "check")
         });
-        hints.push(if play.hints == 0 {
+        hints.push(if play.hints == 0 || play.patient.is_some() {
             ("tab", "free hint")
         } else {
             ("tab", "hint, 1 cell")
@@ -620,7 +737,10 @@ fn tool_lines<'a>(
             format!("{}. {}", tool.means, tool.eg)
         };
         let room = width.saturating_sub(column as u16);
-        for (at, mut line) in rich(&text, room, fg(DIM), TEXT).into_iter().enumerate() {
+        for (at, mut line) in rich(&text, room, fg(look().dim), look().text)
+            .into_iter()
+            .enumerate()
+        {
             let sign = if at == 0 { tool.sign.as_str() } else { "" };
             line.spans
                 .insert(0, Span::styled(format!("{sign:<column$}"), bold(color)));
@@ -635,7 +755,7 @@ fn book(frame: &mut Frame, tools: &[&Tool], body: Rect, at: usize, color: Color)
     let lines = tool_lines(tools.iter().copied(), width - 4, color);
     let area = center(body, width, (lines.len() as u16 + 2).min(body.height - 2));
     frame.render_widget(ratatui::widgets::Clear, area);
-    frame.render_widget(Block::new().style(Style::new().bg(BG)), area);
+    frame.render_widget(Block::new().style(Style::new().bg(look().card)), area);
     let inner = boxed(
         frame,
         area,
@@ -654,7 +774,12 @@ fn reading(frame: &mut Frame, pattern: &str, area: Rect) {
     }
     let height = (rows.len() as u16 + 2).min(area.height);
     let area = Rect { height, ..area };
-    let inner = boxed(frame, area, "in plain words, this pattern says", EDGE);
+    let inner = boxed(
+        frame,
+        area,
+        "in plain words, this pattern says",
+        look().edge,
+    );
     let column = rows
         .iter()
         .map(|row| row.depth * 2 + row.piece.chars().count())
@@ -666,9 +791,9 @@ fn reading(frame: &mut Frame, pattern: &str, area: Rect) {
         .iter()
         .map(|row| {
             let piece = format!("{}{}", "  ".repeat(row.depth), row.piece.replace(' ', "␣"));
-            let mut line = Line::from(Span::styled(format!("{piece:<column$}"), bold(GOLD)));
+            let mut line = Line::from(Span::styled(format!("{piece:<column$}"), bold(look().gold)));
             line.spans.extend(
-                rich(&row.means, u16::MAX, fg(TEXT), TEXT)
+                rich(&row.means, u16::MAX, fg(look().text), look().text)
                     .into_iter()
                     .flat_map(|line| line.spans),
             );
@@ -679,7 +804,7 @@ fn reading(frame: &mut Frame, pattern: &str, area: Rect) {
     if lines.len() > room && room > 1 {
         let left = lines.len() - room + 1;
         lines.truncate(room - 1);
-        lines.push(Line::styled(format!("and {left} more"), fg(DIM)));
+        lines.push(Line::styled(format!("and {left} more"), fg(look().dim)));
     }
     frame.render_widget(Paragraph::new(lines), inner);
 }
@@ -688,7 +813,10 @@ fn walk_words(text: &str, tries: &[Try], now: usize) -> Line<'static> {
     let Some((at, end)) = tries.get(now) else {
         let hits = tries.iter().filter(|t| t.1.is_some()).count();
         let what = if hits == 1 { "match" } else { "matches" };
-        return Line::styled(format!("the end of the text: {hits} {what}"), bold(TEXT));
+        return Line::styled(
+            format!("the end of the text: {hits} {what}"),
+            bold(look().text),
+        );
     };
     let letter = text[*at..].chars().next().unwrap_or(' ');
     let letter = if letter == ' ' {
@@ -698,20 +826,20 @@ fn walk_words(text: &str, tries: &[Try], now: usize) -> Line<'static> {
     };
     match end {
         None => Line::from(vec![
-            Span::styled("standing at ", fg(DIM)),
-            Span::styled(letter, bold(GOLD)),
-            Span::styled(": it does not fit here, step right", fg(DIM)),
+            Span::styled("standing at ", fg(look().dim)),
+            Span::styled(letter, bold(look().gold)),
+            Span::styled(": it does not fit here, step right", fg(look().dim)),
         ]),
         Some(end) if end == at => Line::from(vec![
-            Span::styled("just before ", fg(DIM)),
-            Span::styled(letter, bold(GOLD)),
-            Span::styled(": it fits, and takes no letters", fg(GOOD)),
+            Span::styled("just before ", fg(look().dim)),
+            Span::styled(letter, bold(look().gold)),
+            Span::styled(": it fits, and takes no letters", fg(look().good)),
         ]),
         Some(end) => Line::from(vec![
-            Span::styled("standing at ", fg(DIM)),
-            Span::styled(letter, bold(GOLD)),
-            Span::styled(": it fits, and takes ", fg(DIM)),
-            Span::styled(text[*at..*end].to_string(), bold(GOOD)),
+            Span::styled("standing at ", fg(look().dim)),
+            Span::styled(letter, bold(look().gold)),
+            Span::styled(": it fits, and takes ", fg(look().dim)),
+            Span::styled(text[*at..*end].to_string(), bold(look().good)),
         ]),
     }
 }
@@ -727,20 +855,29 @@ fn walk_page(text: &str, tries: &[Try], now: usize) -> Vec<Line<'static>> {
             let inside = |t: &&Try| t.1.is_some_and(|end| t.0 <= at && at < end);
             let past = tries.iter().take(now + 1).position(|t| inside(&t));
             let style = if let Some(n) = past {
-                let tint = if n % 2 == 0 { GOOD } else { GOOD_DARK };
-                Style::new().fg(BG).bg(tint).add_modifier(Modifier::BOLD)
+                let tint = if n % 2 == 0 {
+                    look().good
+                } else {
+                    look().good_dark
+                };
+                Style::new()
+                    .fg(look().ink)
+                    .bg(tint)
+                    .add_modifier(Modifier::BOLD)
             } else if here.is_some_and(|t| t.0 == at) {
                 marker()
             } else if here.is_none_or(|t| at < t.0) {
-                fg(DIM)
+                fg(look().dim)
             } else {
-                fg(TEXT)
+                fg(look().text)
             };
             letters.push((c, style));
         }
         let mut out = pack(&letters);
-        out.spans
-            .insert(0, Span::styled(format!("{:>2}  ", row + 1), fg(EDGE)));
+        out.spans.insert(
+            0,
+            Span::styled(format!("{:>2}  ", row + 1), fg(look().edge)),
+        );
         lines.push(out);
         base += line.len() + 1;
     }
@@ -779,8 +916,8 @@ fn watch(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         .areas(area);
         if fed {
             let line = Line::from(vec![
-                Span::styled("  the input is ", fg(DIM)),
-                Span::styled(demo.input.clone(), bold(GOLD)),
+                Span::styled("  the input is ", fg(look().dim)),
+                Span::styled(demo.input.clone(), bold(look().gold)),
             ]);
             frame.render_widget(line, top);
         }
@@ -794,8 +931,8 @@ fn watch(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         None => ("the pattern", &step.pattern),
     };
     let [entry, rest] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1)]).areas(rest);
-    let inner = boxed(frame, entry, title, EDGE);
-    frame.render_widget(Line::styled(shown.clone(), bold(GOLD)), inner);
+    let inner = boxed(frame, entry, title, look().edge);
+    frame.render_widget(Line::styled(shown.clone(), bold(look().gold)), inner);
     let Some(swap) = swap else {
         reading(frame, &step.pattern, rest);
         return;
@@ -808,22 +945,29 @@ fn watch(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
     let height = (step.text.lines().count() as u16 + 2).min(rest.height);
     let [result, rest] =
         Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(rest);
-    let inner = boxed(frame, result, "the text after it", EDGE);
-    frame.render_widget(Paragraph::new(plain(&after, bold(GOOD))), inner);
+    let inner = boxed(frame, result, "the text after it", look().edge);
+    frame.render_widget(Paragraph::new(plain(&after, bold(look().good))), inner);
     reading(frame, &swap.pattern, rest);
 }
 
 fn conversation(frame: &mut Frame, play: &Play, area: Rect, color: Color, job: bool) -> u16 {
-    let inner = boxed(frame, area, "the doctor", EDGE);
+    let edge = if play.hurt > 0 {
+        look().blood
+    } else if play.solved && play.won.is_some() {
+        look().good
+    } else {
+        look().edge
+    };
+    let inner = boxed(frame, area, "the doctor", edge);
     let mut lines: Vec<Line> = Vec::new();
     for (at, (voice, text)) in play.log.iter().enumerate() {
         let (mark, tint, base) = match voice {
-            Voice::Doctor => ("", color, fg(TEXT)),
-            Voice::You => ("you", DIM, fg(DIM)),
-            Voice::Right => ("✓ yes", GOOD, fg(TEXT)),
-            Voice::Wrong => ("✗ look again", BLOOD, fg(TEXT)),
-            Voice::Hint => ("? hint", GOLD, fg(TEXT)),
-            Voice::Answer => ("", GOLD, code_style()),
+            Voice::Doctor => ("", color, fg(look().text)),
+            Voice::You => ("you", look().dim, fg(look().dim)),
+            Voice::Right => ("✓ yes", look().good, fg(look().text)),
+            Voice::Wrong => ("✗ look again", look().blood, fg(look().text)),
+            Voice::Hint => ("? hint", look().gold, fg(look().text)),
+            Voice::Answer => ("", look().gold, code_style()),
         };
         if at > 0 && *voice != Voice::Answer {
             lines.push(Line::raw(""));
@@ -857,8 +1001,8 @@ fn conversation(frame: &mut Frame, play: &Play, area: Rect, color: Color, job: b
             let task = &play.step().task;
             if job && at == 0 && !task.is_empty() {
                 lines.push(Line::raw(""));
-                lines.push(Line::styled("your job", bold(GOLD)));
-                lines.extend(rich(task, width, fg(TEXT), color));
+                lines.push(Line::styled("your job", bold(look().gold)));
+                lines.extend(rich(task, width, fg(look().text), color));
             }
         } else {
             for mut line in part {
@@ -880,7 +1024,7 @@ fn conversation(frame: &mut Frame, play: &Play, area: Rect, color: Color, job: b
             _ => " ↓ more: pgdn ",
         };
         let row = Rect::new(area.x + 2, area.bottom() - 1, area.width - 4, 1);
-        frame.render_widget(Line::styled(text, bold(GOLD)).right_aligned(), row);
+        frame.render_widget(Line::styled(text, bold(look().gold)).right_aligned(), row);
     }
     lines_used
 }
@@ -896,6 +1040,7 @@ fn definition(frame: &mut Frame, step: &Step, area: Rect, color: Color) {
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(fg(color))
+        .style(Style::new().bg(look().card))
         .title(Span::styled(" ◆ new in your codex ", bold(color)))
         .padding(Padding::new(2, 2, 1, 1));
     let inner = block.inner(area);
@@ -907,16 +1052,16 @@ fn definition_lines(step: &Step, width: u16, color: Color) -> Vec<Line<'static>>
     let mut lines = vec![
         Line::styled(step.term.clone(), bold(color)),
         Line::raw(""),
-        Line::styled("the definition", fg(DIM)),
+        Line::styled("the definition", fg(look().dim)),
     ];
-    lines.extend(rich(&step.formal, width, fg(TEXT), color));
+    lines.extend(rich(&step.formal, width, fg(look().text), color));
     lines.push(Line::raw(""));
-    lines.push(Line::styled("in plain words", fg(DIM)));
-    lines.extend(rich(&step.plain, width, fg(TEXT), color));
+    lines.push(Line::styled("in plain words", fg(look().dim)));
+    lines.extend(rich(&step.plain, width, fg(look().text), color));
     if !step.show.is_empty() {
         lines.push(Line::raw(""));
-        lines.push(Line::styled("for example", fg(DIM)));
-        for line in plain(&step.show, fg(GOLD)) {
+        lines.push(Line::styled("for example", fg(look().dim)));
+        for line in plain(&step.show, fg(look().gold)) {
             let mut line = line;
             line.spans.insert(0, Span::styled("▎ ", fg(color)));
             lines.push(line);
@@ -932,8 +1077,8 @@ fn show_box(frame: &mut Frame, text: &str, area: Rect) -> Rect {
     let height = text.trim_end().lines().count() as u16 + 2;
     let [top, rest] =
         Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(area);
-    let inner = boxed(frame, top, "look", EDGE);
-    frame.render_widget(Paragraph::new(plain(text, fg(GOLD))), inner);
+    let inner = boxed(frame, top, "look", look().edge);
+    frame.render_widget(Paragraph::new(plain(text, fg(look().gold))), inner);
     rest
 }
 
@@ -946,10 +1091,13 @@ fn ask(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         let gone = play.struck[at];
         let won = play.solved && option.right;
         let (edge, text) = match (won, gone, here) {
-            (true, _, _) => (GOOD, bold(GOOD)),
-            (_, true, _) => (RAISED, fg(EDGE).add_modifier(Modifier::CROSSED_OUT)),
-            (_, _, true) if !play.solved => (color, bold(TEXT)),
-            _ => (EDGE, fg(DIM)),
+            (true, _, _) => (look().good, bold(look().good)),
+            (_, true, _) => (
+                look().raised,
+                fg(look().edge).add_modifier(Modifier::CROSSED_OUT),
+            ),
+            (_, _, true) if !play.solved => (color, bold(look().text)),
+            _ => (look().edge, fg(look().dim)),
         };
         let lines: Vec<Line> = rich(
             &format!("{}  {}", at + 1, option.text),
@@ -985,7 +1133,7 @@ fn input(frame: &mut Frame, editor: &Editor, area: Rect, title: &str, color: Col
                 .iter()
                 .map(|c| if *c == '\t' { '→' } else { *c })
                 .collect();
-            rows.push(Line::styled(text, bold(TEXT)));
+            rows.push(Line::styled(text, bold(look().text)));
         }
         if line.len() % width == 0 {
             rows.push(Line::raw(""));
@@ -1001,7 +1149,7 @@ fn input(frame: &mut Frame, editor: &Editor, area: Rect, title: &str, color: Col
 fn predict(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
     let area = show_box(frame, &play.step().show, area);
     let [top, rest] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1)]).areas(area);
-    let edge = if play.solved { GOOD } else { color };
+    let edge = if play.solved { look().good } else { color };
     input(
         frame,
         &play.editor,
@@ -1025,7 +1173,7 @@ fn page(text: &str, got: &[Hit], want: Option<&[Hit]>) -> Vec<Line<'static>> {
         for (offset, c) in line.char_indices() {
             let at = base + offset;
             if empty(at) {
-                letters.push(('┊', fg(BLOOD)));
+                letters.push(('┊', fg(look().blood)));
             }
             let hit = got.iter().position(|h| h.0 <= at && at < h.1);
             let goal = want.and_then(|w| w.iter().find(|h| h.0 <= at && at < h.1));
@@ -1034,30 +1182,32 @@ fn page(text: &str, got: &[Hit], want: Option<&[Hit]>) -> Vec<Line<'static>> {
                 '\t' => '→',
                 c => c,
             };
-            let paint = |color: Color| Style::new().fg(BG).bg(color);
+            let paint = |color: Color| Style::new().fg(look().ink).bg(color);
             let style = match (hit, goal) {
                 (Some(n), g) => {
                     let exact = want.is_none() || g == Some(&got[n]);
                     let color = match (exact, g) {
-                        (true, _) if n % 2 == 0 => GOOD,
-                        (true, _) => GOOD_DARK,
-                        (false, Some(_)) => GOLD,
-                        (false, None) => BLOOD,
+                        (true, _) if n % 2 == 0 => look().good,
+                        (true, _) => look().good_dark,
+                        (false, Some(_)) => look().gold,
+                        (false, None) => look().blood,
                     };
                     paint(color).add_modifier(Modifier::BOLD)
                 }
-                (None, Some(_)) => bold(GOLD).add_modifier(Modifier::UNDERLINED),
-                (None, None) if shown != c => fg(EDGE),
-                (None, None) => fg(TEXT),
+                (None, Some(_)) => bold(look().gold).add_modifier(Modifier::UNDERLINED),
+                (None, None) if shown != c => fg(look().edge),
+                (None, None) => fg(look().text),
             };
             letters.push((shown, style));
         }
         if empty(base + line.len()) {
-            letters.push(('┊', fg(BLOOD)));
+            letters.push(('┊', fg(look().blood)));
         }
         let mut out = pack(&letters);
-        out.spans
-            .insert(0, Span::styled(format!("{:>2}  ", row + 1), fg(EDGE)));
+        out.spans.insert(
+            0,
+            Span::styled(format!("{:>2}  ", row + 1), fg(look().edge)),
+        );
         lines.push(out);
         base += line.len() + 1;
     }
@@ -1077,7 +1227,7 @@ fn regex(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         let height = (text.split('\n').count() as u16 + 2).min(area.height.saturating_sub(5));
         let [top, rest] =
             Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(area);
-        let inner = boxed(frame, top, "the page", EDGE);
+        let inner = boxed(frame, top, "the page", look().edge);
         frame.render_widget(Paragraph::new(page(&text, &got, Some(&want))), inner);
         rest
     };
@@ -1095,8 +1245,8 @@ fn regex(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
     let extra = got.iter().filter(|g| !want.contains(g)).count();
     let exact = caught == want.len() && extra == 0;
     let edge = match (&result, exact) {
-        (Err(_), _) => BLOOD,
-        (_, true) => GOOD,
+        (Err(_), _) => look().blood,
+        (_, true) => look().good,
         _ => color,
     };
     input(
@@ -1108,13 +1258,16 @@ fn regex(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         !play.solved,
     );
     let mut lines = vec![match &result {
-        Err(why) => Line::styled(format!("  not a pattern yet: {why}"), fg(DIM)),
+        Err(why) => Line::styled(format!("  not a pattern yet: {why}"), fg(look().dim)),
         Ok(_) => Line::from(vec![
-            Span::styled(format!("  {caught} of {} targets", want.len()), fg(GOOD)),
-            Span::styled("   ", fg(EDGE)),
+            Span::styled(
+                format!("  {caught} of {} targets", want.len()),
+                fg(look().good),
+            ),
+            Span::styled("   ", fg(look().edge)),
             Span::styled(
                 format!("{extra} wrong"),
-                fg(if extra > 0 { BLOOD } else { DIM }),
+                fg(if extra > 0 { look().blood } else { look().dim }),
             ),
             Span::styled(
                 if exact && !play.solved {
@@ -1122,7 +1275,7 @@ fn regex(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
                 } else {
                     ""
                 },
-                bold(TEXT),
+                bold(look().text),
             ),
         ]),
     }];
@@ -1130,13 +1283,19 @@ fn regex(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         lines.push(Line::raw(""));
         lines.push(Line::from(vec![
             Span::raw("  "),
-            Span::styled("target", bold(GOLD).add_modifier(Modifier::UNDERLINED)),
+            Span::styled(
+                "target",
+                bold(look().gold).add_modifier(Modifier::UNDERLINED),
+            ),
             Span::raw("  "),
-            Span::styled(" caught ", Style::new().fg(BG).bg(GOOD)),
+            Span::styled(" caught ", Style::new().fg(look().ink).bg(look().good)),
             Span::raw("  "),
-            Span::styled(" wrong size ", Style::new().fg(BG).bg(GOLD)),
+            Span::styled(" wrong size ", Style::new().fg(look().ink).bg(look().gold)),
             Span::raw("  "),
-            Span::styled(" not a target ", Style::new().fg(BG).bg(BLOOD)),
+            Span::styled(
+                " not a target ",
+                Style::new().fg(look().ink).bg(look().blood),
+            ),
         ]));
     }
     frame.render_widget(Paragraph::new(lines), status);
@@ -1166,12 +1325,19 @@ fn replace(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         let right = now == aim;
         lines.push(line);
         lines.push(Line::from(vec![
-            Span::styled("yours ", fg(DIM)),
-            Span::styled(now.to_string(), if right { bold(GOOD) } else { fg(BLOOD) }),
+            Span::styled("yours ", fg(look().dim)),
+            Span::styled(
+                now.to_string(),
+                if right {
+                    bold(look().good)
+                } else {
+                    fg(look().blood)
+                },
+            ),
         ]));
         lines.push(Line::from(vec![
-            Span::styled("goal  ", fg(DIM)),
-            Span::styled(aim.to_string(), fg(GOLD)),
+            Span::styled("goal  ", fg(look().dim)),
+            Span::styled(aim.to_string(), fg(look().gold)),
         ]));
         lines.push(Line::raw(""));
     }
@@ -1182,7 +1348,7 @@ fn replace(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         let height = (lines.len() as u16 + 2).min(area.height.saturating_sub(4));
         let [top, rest] =
             Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(area);
-        let inner = boxed(frame, top, "the page", EDGE);
+        let inner = boxed(frame, top, "the page", look().edge);
         frame.render_widget(Paragraph::new(lines), inner);
         rest
     };
@@ -1198,7 +1364,7 @@ fn replace(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         reading(frame, &swap.pattern, below);
     }
     let edge = if mine.as_ref() == Ok(&goal) {
-        GOOD
+        look().good
     } else {
         color
     };
@@ -1214,7 +1380,7 @@ fn replace(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         frame.render_widget(
             Line::styled(
                 format!("  not a command yet: {}", why.replace('`', "")),
-                fg(DIM),
+                fg(look().dim),
             ),
             status,
         );
@@ -1256,7 +1422,7 @@ fn code(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         Some(limit) => format!("{}   {size} of {limit} symbols", language.name()),
         None => language.name().to_string(),
     };
-    let edge = if play.solved { GOOD } else { color };
+    let edge = if play.solved { look().good } else { color };
     input(
         frame,
         &play.editor,
@@ -1266,11 +1432,11 @@ fn code(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         !play.solved && !play.tape.watch,
     );
     frame.render_widget(
-        Line::styled(format!("  {}", language.cheat()), fg(DIM)),
+        Line::styled(format!("  {}", language.cheat()), fg(look().dim)),
         cheat,
     );
 
-    let inner = boxed(frame, cases, "it must do this", EDGE);
+    let inner = boxed(frame, cases, "it must do this", look().edge);
     let quote = |text: &str| match text {
         "" => "nothing".to_string(),
         text => text
@@ -1296,15 +1462,15 @@ fn code(frame: &mut Frame, play: &Play, area: Rect, color: Color) {
         .skip(first)
         .map(|(case, state)| {
             let (mark, tint) = match state {
-                Some(true) => ("✓ ", GOOD),
-                Some(false) => ("✗ ", BLOOD),
-                None => ("· ", DIM),
+                Some(true) => ("✓ ", look().good),
+                Some(false) => ("✗ ", look().blood),
+                None => ("· ", look().dim),
             };
             Line::from(vec![
                 Span::styled(mark, bold(tint)),
-                Span::styled(format!("{:<14}", quote(&case.input)), fg(TEXT)),
-                Span::styled("  →  ", fg(DIM)),
-                Span::styled(quote(&case.out), fg(GOLD)),
+                Span::styled(format!("{:<14}", quote(&case.input)), fg(look().text)),
+                Span::styled("  →  ", fg(look().dim)),
+                Span::styled(quote(&case.out), fg(look().gold)),
             ])
         })
         .collect();
@@ -1322,7 +1488,10 @@ fn wrap_marked(letters: Vec<(char, Style)>, width: u16) -> Vec<Line<'static>> {
 }
 
 fn marker() -> Style {
-    Style::new().fg(BG).bg(GOLD).add_modifier(Modifier::BOLD)
+    Style::new()
+        .fg(look().ink)
+        .bg(look().gold)
+        .add_modifier(Modifier::BOLD)
 }
 
 fn tape(frame: &mut Frame, tape: &Tape, area: Rect, color: Color) {
@@ -1347,7 +1516,7 @@ fn tape(frame: &mut Frame, tape: &Tape, area: Rect, color: Color) {
         last,
         if run.steps > last + 1 { "+" } else { "" }
     );
-    let edge = if tape.watch { color } else { EDGE };
+    let edge = if tape.watch { color } else { look().edge };
     let inner = boxed(frame, area, &title, edge);
     let words = if inner.height >= 6 { 2 } else { 0 };
     let [says, view] =
@@ -1356,7 +1525,7 @@ fn tape(frame: &mut Frame, tape: &Tape, area: Rect, color: Color) {
         (End::Broken(why), true) => why.clone(),
         _ => explain::narrate(run, tape.shot),
     };
-    let told = rich(&told, says.width, bold(TEXT), GOLD);
+    let told = rich(&told, says.width, bold(look().text), look().gold);
     frame.render_widget(Paragraph::new(told), says);
     let lines = match run.lang {
         Lang::Brainfuck => brainfuck_view(run, shot, view),
@@ -1388,7 +1557,7 @@ fn brainfuck_view(run: &Run, shot: &Shot, area: Rect) -> Vec<Line<'static>> {
                 if shot.at == Some(at) {
                     marker()
                 } else {
-                    fg(DIM)
+                    fg(look().dim)
                 },
             )
         })
@@ -1407,13 +1576,17 @@ fn brainfuck_view(run: &Run, shot: &Shot, area: Rect) -> Vec<Line<'static>> {
     for at in first..first + fit {
         let here = at == shot.ptr;
         let value = shot.cells.get(at).copied().unwrap_or(0);
-        let tint = if here { fg(GOLD) } else { fg(EDGE) };
-        let number = if here {
-            bold(GOLD)
-        } else if value > 0 {
-            fg(TEXT)
+        let tint = if here {
+            fg(look().gold)
         } else {
-            fg(EDGE)
+            fg(look().edge)
+        };
+        let number = if here {
+            bold(look().gold)
+        } else if value > 0 {
+            fg(look().text)
+        } else {
+            fg(look().edge)
         };
         rows[0].push(Span::styled("╭───╮ ", tint));
         rows[1].push(Span::styled("│", tint));
@@ -1422,9 +1595,12 @@ fn brainfuck_view(run: &Run, shot: &Shot, area: Rect) -> Vec<Line<'static>> {
         rows[2].push(Span::styled("╰───╯ ", tint));
         rows[3].push(Span::styled(
             if here { "  ▲   " } else { "      " },
-            bold(GOLD),
+            bold(look().gold),
         ));
-        rows[4].push(Span::styled(format!("{:^6}", visible(value)), fg(DIM)));
+        rows[4].push(Span::styled(
+            format!("{:^6}", visible(value)),
+            fg(look().dim),
+        ));
     }
     let [top, middle, bottom, finger, names] = rows;
     lines.extend([top, middle, bottom, names, finger].map(Line::from));
@@ -1438,8 +1614,8 @@ fn said(out: &str) -> Line<'static> {
         .map(|c| if c.is_control() { '·' } else { c })
         .collect();
     Line::from(vec![
-        Span::styled("says  ", fg(DIM)),
-        Span::styled(clean, bold(GOOD)),
+        Span::styled("says  ", fg(look().dim)),
+        Span::styled(clean, bold(look().good)),
     ])
 }
 
@@ -1456,9 +1632,9 @@ fn befunge_view(shot: &Shot) -> Vec<Line<'static>> {
                     if (x, y) == (shot.x, shot.y) {
                         (c, marker())
                     } else if c == ' ' {
-                        ('·', fg(RAISED))
+                        ('·', fg(look().raised))
                     } else {
-                        (c, fg(TEXT))
+                        (c, fg(look().text))
                     }
                 })
                 .collect();
@@ -1466,7 +1642,7 @@ fn befunge_view(shot: &Shot) -> Vec<Line<'static>> {
         })
         .collect();
     lines.push(Line::raw(""));
-    let mut pile = vec![Span::styled("pile  ", fg(DIM))];
+    let mut pile = vec![Span::styled("pile  ", fg(look().dim))];
     for (at, value) in shot.stack.iter().enumerate() {
         let top = at + 1 == shot.stack.len();
         pile.push(Span::styled(
@@ -1474,7 +1650,7 @@ fn befunge_view(shot: &Shot) -> Vec<Line<'static>> {
             if top {
                 marker()
             } else {
-                Style::new().fg(TEXT).bg(RAISED)
+                Style::new().fg(look().text).bg(look().raised)
             },
         ));
         pile.push(Span::raw(" "));
@@ -1486,24 +1662,27 @@ fn befunge_view(shot: &Shot) -> Vec<Line<'static>> {
 
 fn machine_view(run: &Run, shot: &Shot) -> Vec<Line<'static>> {
     let at = shot.at.unwrap_or(0);
-    let mut reading = vec![Span::styled("text   ", fg(DIM))];
+    let mut reading = vec![Span::styled("text   ", fg(look().dim))];
     let next = run.input.chars().nth(at);
     for (n, c) in run.input.chars().enumerate() {
         let style = match n.cmp(&at) {
-            std::cmp::Ordering::Less => fg(EDGE),
+            std::cmp::Ordering::Less => fg(look().edge),
             std::cmp::Ordering::Equal => marker(),
-            std::cmp::Ordering::Greater => fg(TEXT),
+            std::cmp::Ordering::Greater => fg(look().text),
         };
         reading.push(Span::styled(format!(" {c} "), style));
     }
-    let mut stands = vec![Span::styled("stands ", fg(DIM))];
+    let mut stands = vec![Span::styled("stands ", fg(look().dim))];
     if shot.states.is_empty() {
-        stands.push(Span::styled("nowhere, it is lost", fg(BLOOD)));
+        stands.push(Span::styled("nowhere, it is lost", fg(look().blood)));
     }
     for state in &shot.states {
         stands.push(Span::styled(
             format!(" {state} "),
-            Style::new().fg(BG).bg(GOOD).add_modifier(Modifier::BOLD),
+            Style::new()
+                .fg(look().ink)
+                .bg(look().good)
+                .add_modifier(Modifier::BOLD),
         ));
         stands.push(Span::raw(" "));
     }
@@ -1521,7 +1700,11 @@ fn machine_view(run: &Run, shot: &Shot) -> Vec<Line<'static>> {
                 && next.is_some_and(|c| *symbol == "." || *symbol == c.to_string()));
         lines.push(Line::styled(
             format!("{} {body}", if used { "▸" } else { " " }),
-            if used { bold(GOLD) } else { fg(DIM) },
+            if used {
+                bold(look().gold)
+            } else {
+                fg(look().dim)
+            },
         ));
     }
     lines
@@ -1534,7 +1717,11 @@ fn text_view(run: &Run, now: usize, area: Rect) -> Vec<Line<'static>> {
             let used = run.shots[now].at == Some(at);
             lines.push(Line::styled(
                 format!("{} {rule}", if used { "▸" } else { " " }),
-                if used { bold(GOLD) } else { fg(DIM) },
+                if used {
+                    bold(look().gold)
+                } else {
+                    fg(look().dim)
+                },
             ));
         }
         lines.push(Line::raw(""));
@@ -1546,20 +1733,244 @@ fn text_view(run: &Run, now: usize, area: Rect) -> Vec<Line<'static>> {
         let text = if text.is_empty() { "(nothing)" } else { text };
         let here = at == now;
         lines.push(Line::from(vec![
-            Span::styled(format!("{at:>4}  "), fg(EDGE)),
-            Span::styled(text.to_string(), if here { bold(GOOD) } else { fg(DIM) }),
+            Span::styled(format!("{at:>4}  "), fg(look().edge)),
+            Span::styled(
+                text.to_string(),
+                if here {
+                    bold(look().good)
+                } else {
+                    fg(look().dim)
+                },
+            ),
         ]));
     }
     lines
 }
 
+fn level(level: usize) -> Vec<Span<'static>> {
+    let (name, tint) = match level {
+        1 => ("stable", look().good),
+        2 => ("serious", look().gold),
+        _ => ("critical", look().blood),
+    };
+    vec![
+        Span::styled("●".repeat(level), fg(tint)),
+        Span::styled("●".repeat(3 - level), fg(look().raised)),
+        Span::styled(format!("  {name}"), fg(tint)),
+    ]
+}
+
+fn ward(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
+    let patient = &app.patients[app.ward];
+    let color = track_color(patient.world);
+    let [left, right] =
+        Layout::horizontal([Constraint::Length(42), Constraint::Fill(1)]).areas(body);
+    let saved = (0..app.patients.len())
+        .filter(|n| app.rescued(*n).is_some())
+        .count();
+    let title = format!("intensive care   {saved} of {}", app.patients.len());
+    let inner = boxed(frame, left, &title, look().edge);
+    let mut lines = Vec::new();
+    let mut here_at = 0;
+    for (at, other) in app.patients.iter().enumerate() {
+        let tint = track_color(other.world);
+        if at == 0 || app.patients[at - 1].world != other.world {
+            if at > 0 {
+                lines.push(Line::raw(""));
+            }
+            lines.push(Line::styled(
+                app.tracks[other.world].name.clone(),
+                bold(tint),
+            ));
+        }
+        let here = at == app.ward;
+        if here {
+            here_at = lines.len();
+        }
+        let (mark, shade) = match app.rescued(at) {
+            Some(size) if size <= app.par(at) => ("★", look().gold),
+            Some(_) => ("●", look().good),
+            None => ("○", look().dim),
+        };
+        let name = format!("{:<31}", other.title);
+        let mut line = Line::from(vec![
+            Span::styled(if here { "▌ " } else { "  " }, fg(tint)),
+            Span::styled(format!("{mark} "), fg(shade)),
+            Span::styled(
+                name,
+                if here {
+                    bold(look().text)
+                } else {
+                    fg(look().text)
+                },
+            ),
+            level(other.level).swap_remove(0),
+            level(other.level).swap_remove(1),
+        ]);
+        if here {
+            line = line.style(Style::new().bg(look().raised));
+        }
+        lines.push(line);
+    }
+    let most = lines.len().saturating_sub(inner.height.into());
+    let scroll = here_at
+        .saturating_sub(usize::from(inner.height) / 2)
+        .min(most);
+    frame.render_widget(Paragraph::new(lines).scroll((scroll as u16, 0)), inner);
+
+    let inner = boxed(
+        frame,
+        right,
+        &app.tracks[patient.world].name.to_lowercase(),
+        color,
+    );
+    let width = inner.width.min(76);
+    let step = &patient.step;
+    let mut lines = vec![
+        Line::styled(patient.title.clone(), bold(look().text)),
+        Line::from(level(patient.level)),
+        Line::raw(""),
+    ];
+    lines.extend(rich(&step.say, width, fg(look().text), color));
+    lines.push(Line::raw(""));
+    lines.push(Line::styled("your job", bold(look().gold)));
+    lines.extend(rich(&step.task, width, fg(look().text), color));
+    lines.push(Line::raw(""));
+    lines.push(Line::from(vec![
+        Span::styled("the doctor needs  ", fg(look().dim)),
+        Span::styled(format!("{} symbols", app.par(app.ward)), bold(look().text)),
+    ]));
+    lines.push(match app.rescued(app.ward) {
+        Some(size) => Line::from(vec![
+            Span::styled("your best         ", fg(look().dim)),
+            Span::styled(
+                format!("{size} symbols"),
+                bold(if size <= app.par(app.ward) {
+                    look().gold
+                } else {
+                    look().good
+                }),
+            ),
+        ]),
+        None => Line::styled("nobody has saved this one yet", fg(look().dim)),
+    });
+    let lessons = &app.tracks[patient.world].lessons;
+    let known = (0..lessons.len())
+        .filter(|l| app.best(patient.world, *l).is_some())
+        .count();
+    if known < lessons.len() {
+        lines.push(Line::raw(""));
+        let text = format!(
+            "This one expects all of {}. You have done {known} of {} lessons there. Nobody will stop you.",
+            app.tracks[patient.world].name,
+            lessons.len()
+        );
+        lines.extend(rich(&text, width, fg(look().dim), color));
+    }
+    let used = lines.len() as u16;
+    frame.render_widget(Paragraph::new(lines), inner);
+    let spare = inner.height.saturating_sub(used + 1);
+    if spare >= 10 {
+        let height = spare.min(18);
+        let hole = Rect::new(inner.x, inner.bottom() - height, inner.width, height);
+        let brain = center(hole, height * 5 / 2, height);
+        art::brain(frame.buffer_mut(), brain, app.tick, &rewired(app));
+    }
+    keys(
+        frame,
+        foot,
+        color,
+        &[
+            ("enter", "operate"),
+            ("↑ ↓", "patient"),
+            ("← →", "world"),
+            ("esc", "back"),
+        ],
+    );
+}
+
+fn themes(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
+    let [left, right] =
+        Layout::horizontal([Constraint::Length(36), Constraint::Fill(1)]).areas(body);
+    let inner = boxed(frame, left, "themes", look().flesh);
+    let airy = usize::from(inner.height) >= THEMES.len() * 2;
+    let mut lines = Vec::new();
+    for (at, theme) in THEMES.iter().enumerate() {
+        let here = at == app.theme;
+        let mut spans = vec![
+            Span::styled(if here { "▌ " } else { "  " }, bold(look().flesh)),
+            Span::styled(
+                format!("{:<16}", theme.name),
+                if here {
+                    bold(look().text)
+                } else {
+                    fg(look().text)
+                },
+            ),
+        ];
+        for color in theme.tracks {
+            spans.push(Span::styled("██", Style::new().fg(color).bg(theme.bg)));
+        }
+        let mut line = Line::from(spans);
+        if here {
+            line = line.style(Style::new().bg(look().raised));
+        }
+        lines.push(line);
+        if airy {
+            lines.push(Line::raw(""));
+        }
+    }
+    frame.render_widget(Paragraph::new(lines), inner);
+
+    let theme = look();
+    let [note, text, sample, rest] = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Length(5),
+        Constraint::Length(6),
+        Constraint::Fill(1),
+    ])
+    .areas(right);
+    let inner = boxed(frame, note, &theme.name.to_lowercase(), theme.flesh);
+    frame.render_widget(Line::styled(theme.note, fg(theme.text)), inner);
+    let inner = boxed(frame, text, "the doctor", theme.edge);
+    let said = "The pattern `c.t` needs *exactly one* character in the middle. That is why it leaves the last line alone.";
+    let lines = rich(said, inner.width, fg(theme.text), theme.flesh);
+    frame.render_widget(Paragraph::new(lines), inner);
+    let inner = boxed(frame, sample, "the page", theme.edge);
+    let words = "a cat on a cot\nwe cut it\ncoat, ct";
+    let hits = [(2, 5), (11, 14), (18, 21), (25, 27)];
+    let goals = [(2, 5), (11, 14), (18, 21), (25, 28)];
+    let mut lines = page(words, &hits, Some(&goals));
+    lines.push(Line::from(vec![
+        Span::styled("✓ yes   ", bold(theme.good)),
+        Span::styled("✗ look again   ", bold(theme.blood)),
+        Span::styled("? hint", bold(theme.gold)),
+    ]));
+    frame.render_widget(Paragraph::new(lines), inner);
+    if rest.height >= 6 {
+        let height = rest.height.min(22);
+        let brain = center(rest, (height * 5 / 2).min(rest.width), height);
+        art::brain(frame.buffer_mut(), brain, app.tick, &[0.5; 6]);
+    }
+    keys(
+        frame,
+        foot,
+        theme.flesh,
+        &[
+            ("enter", "wear it"),
+            ("↑ ↓", "try on"),
+            ("esc", "never mind"),
+        ],
+    );
+}
+
 fn done(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
     let Some(play) = &app.play else { return };
-    let color = play.place.map_or(GOLD, |(t, _)| track_color(t));
+    let color = play.place.map_or(look().gold, |(t, _)| track_color(t));
     let width = 76.min(body.width - 4);
     let (cells, _) = app.last;
     let mut lines = Vec::new();
-    let mut score = dots(cells, FLESH);
+    let mut score = dots(cells, look().flesh);
     score.push(Span::styled(
         match cells {
             FULL => "   flawless",
@@ -1567,13 +1978,13 @@ fn done(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             4.. => "   it hurt, it worked",
             _ => "   you are awake. barely",
         },
-        fg(DIM),
+        fg(look().dim),
     ));
     let heading = match play.place {
         Some((t, l)) => app.tracks[t].lessons[l].title.clone(),
         None => "Shock therapy".into(),
     };
-    lines.push(Line::styled(heading, bold(TEXT)));
+    lines.push(Line::styled(heading, bold(look().text)));
     lines.push(Line::raw(""));
     lines.push(Line::from(score));
     lines.push(Line::raw(""));
@@ -1583,16 +1994,16 @@ fn done(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             for step in lesson.steps.iter().filter(|s| s.kind == Kind::Define) {
                 lines.push(Line::from(vec![
                     Span::styled("◆ ", fg(color)),
-                    Span::styled(step.term.clone(), fg(TEXT)),
+                    Span::styled(step.term.clone(), fg(look().text)),
                 ]));
             }
             lines.push(Line::raw(""));
-            lines.extend(rich(&lesson.outro, width - 6, fg(TEXT), color));
+            lines.extend(rich(&lesson.outro, width - 6, fg(look().text), color));
         }
         None => lines.extend(rich(
             "Whatever hurt just now is what you should look at again. The codex has the words, and the rooms are still open.",
             width - 6,
-            fg(TEXT),
+            fg(look().text),
             color,
         )),
     }
@@ -1627,21 +2038,24 @@ fn blackout(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         .as_ref()
         .and_then(|play| play.log.last())
         .map_or("", |(_, text)| text.as_str());
-    let mut lines = vec![Line::styled("no cells left", bold(BLOOD)), Line::raw("")];
+    let mut lines = vec![
+        Line::styled("no cells left", bold(look().blood)),
+        Line::raw(""),
+    ];
     lines.extend(rich(
         "That is fine. Nobody was hurt who was not going to be replaced anyway. The last thing I told you was:",
         width - 6,
-        fg(TEXT),
-        BLOOD,
+        fg(look().text),
+        look().blood,
     ));
     lines.push(Line::raw(""));
-    lines.extend(rich(reply, width - 6, fg(GOLD), GOLD));
+    lines.extend(rich(reply, width - 6, fg(look().gold), look().gold));
     lines.push(Line::raw(""));
     lines.extend(rich(
         "Start over with ten fresh ones. You know more now than you did the first time.",
         width - 6,
-        fg(DIM),
-        BLOOD,
+        fg(look().dim),
+        look().blood,
     ));
     let beat = (app.tick / 2) as usize;
     let pulse: String = (0..usize::from(body.width))
@@ -1653,12 +2067,12 @@ fn blackout(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         .collect();
     let area = center(body, width, lines.len() as u16 + 4);
     let above = Rect::new(body.x, area.y.saturating_sub(2), body.width, 1);
-    frame.render_widget(Line::styled(pulse, fg(BLOOD)), above);
-    let block = panel("blackout", BLOOD).padding(Padding::new(2, 2, 1, 1));
+    frame.render_widget(Line::styled(pulse, fg(look().blood)), above);
+    let block = panel("blackout", look().blood).padding(Padding::new(2, 2, 1, 1));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     frame.render_widget(Paragraph::new(lines), inner);
-    keys(frame, foot, BLOOD, &[("enter", "wake up")]);
+    keys(frame, foot, look().blood, &[("enter", "wake up")]);
 }
 
 fn codex(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
@@ -1670,7 +2084,7 @@ fn codex(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         frame,
         left,
         &format!("codex   {known} of {}", terms.len()),
-        FLESH,
+        look().flesh,
     );
     let lines: Vec<Line> = terms
         .iter()
@@ -1683,10 +2097,10 @@ fn codex(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
                 "░".repeat(step.term.chars().count().min(20))
             };
             let style = match (here, known) {
-                (true, true) => bold(TEXT).bg(RAISED),
-                (true, false) => fg(DIM).bg(RAISED),
-                (false, true) => fg(TEXT),
-                (false, false) => fg(RAISED),
+                (true, true) => bold(look().text).bg(look().raised),
+                (true, false) => fg(look().dim).bg(look().raised),
+                (false, true) => fg(look().text),
+                (false, false) => fg(look().raised),
             };
             Line::from(vec![
                 Span::styled("▎", fg(track_color(*track))),
@@ -1711,12 +2125,17 @@ fn codex(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         rich(
             "You have not earned this word yet. Names come after the thing itself.",
             inner.width.min(80),
-            fg(DIM),
+            fg(look().dim),
             color,
         )
     };
     frame.render_widget(Paragraph::new(lines), inner);
-    keys(frame, foot, FLESH, &[("↑ ↓", "browse"), ("esc", "back")]);
+    keys(
+        frame,
+        foot,
+        look().flesh,
+        &[("↑ ↓", "browse"), ("esc", "back")],
+    );
 }
 
 fn lab(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
@@ -1740,9 +2159,12 @@ fn lab(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             Lang::ALL[n - 1].name()
         };
         let style = if n == at {
-            Style::new().fg(BG).bg(color).add_modifier(Modifier::BOLD)
+            Style::new()
+                .fg(look().ink)
+                .bg(color)
+                .add_modifier(Modifier::BOLD)
         } else {
-            fg(DIM)
+            fg(look().dim)
         };
         spans.push(Span::styled(format!(" {name} "), style));
         spans.push(Span::raw(" "));
@@ -1752,8 +2174,8 @@ fn lab(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
         r".  [a-z]  [^a]  \d \w \s  * + ? {2,4}  ^ $ \b  (a|b)  \1  (?=a) (?!a) (?<=a) (?<!a)",
         Lang::cheat,
     );
-    frame.render_widget(Line::styled(format!("  {help}"), fg(DIM)), cheat);
-    let edge = |on: bool| if on { color } else { EDGE };
+    frame.render_widget(Line::styled(format!("  {help}"), fg(look().dim)), cheat);
+    let edge = |on: bool| if on { color } else { look().edge };
     if lab.lang.is_none() {
         let text = lab.input.text();
         let result = pattern::spans(&lab.program.text(), &text);
@@ -1769,7 +2191,7 @@ fn lab(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             top,
             "pattern",
             if result.is_err() {
-                BLOOD
+                look().blood
             } else {
                 edge(!lab.on_input)
             },
@@ -1793,12 +2215,12 @@ fn lab(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
                 ])
                 .areas(view);
                 reading(frame, &pattern, says);
-                let inner = boxed(frame, view, &format!("{} matches", got.len()), EDGE);
+                let inner = boxed(frame, view, &format!("{} matches", got.len()), look().edge);
                 frame.render_widget(Paragraph::new(page(&text, &got, None)), inner);
             }
             Err(why) => {
-                let inner = boxed(frame, view, "not a pattern yet", EDGE);
-                let lines = rich(&why, inner.width, fg(DIM), BLOOD);
+                let inner = boxed(frame, view, "not a pattern yet", look().edge);
+                let lines = rich(&why, inner.width, fg(look().dim), look().blood);
                 frame.render_widget(Paragraph::new(lines), inner);
             }
         }
@@ -1843,8 +2265,8 @@ fn lab(frame: &mut Frame, app: &App, body: Rect, foot: Rect) {
             shots,
             ..
         }) if shots.is_empty() => {
-            let inner = boxed(frame, view, "it cannot start", BLOOD);
-            let lines = rich(why, inner.width, fg(TEXT), BLOOD);
+            let inner = boxed(frame, view, "it cannot start", look().blood);
+            let lines = rich(why, inner.width, fg(look().text), look().blood);
             frame.render_widget(Paragraph::new(lines), inner);
         }
         Some(_) => tape(frame, &lab.tape, view, color),
@@ -1873,7 +2295,7 @@ mod tests {
 
     const SIZES: [(u16, u16); 4] = [(76, 22), (100, 30), (120, 40), (200, 55)];
 
-    fn look(app: &mut App) {
+    fn glance(app: &mut App) {
         look_at(app, &SIZES);
     }
 
@@ -1887,12 +2309,12 @@ mod tests {
 
     fn press(app: &mut App, code: KeyCode) {
         app.key(code.into());
-        look(app);
+        glance(app);
     }
 
     fn ctrl(app: &mut App, c: char) {
         app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL));
-        look(app);
+        glance(app);
     }
 
     #[test]
@@ -1916,7 +2338,7 @@ mod tests {
     }
 
     fn play_everything(size: (u16, u16)) {
-        let look = |app: &mut App| look_at(app, &[size]);
+        let glance = |app: &mut App| look_at(app, &[size]);
         let press = |app: &mut App, code: KeyCode| {
             app.key(code.into());
             look_at(app, &[size]);
@@ -1926,7 +2348,7 @@ mod tests {
             look_at(app, &[size]);
         };
         let mut app = App::new(Save::default());
-        look(&mut app);
+        glance(&mut app);
         press(&mut app, KeyCode::Enter);
         let mut guard = 0;
         while app.finished() < app.total() || app.screen != Screen::Title {
@@ -1963,7 +2385,7 @@ mod tests {
             for _ in 0..12 {
                 app.tick();
             }
-            look(&mut app);
+            glance(&mut app);
         }
         press(&mut app, KeyCode::Char('j'));
         press(&mut app, KeyCode::Enter);
@@ -2018,6 +2440,55 @@ mod tests {
     }
 
     #[test]
+    fn every_patient_can_be_operated_on() {
+        let mut app = App::new(Save::default());
+        for at in 0..app.patients.len() {
+            app.screen = Screen::Ward;
+            app.ward = at;
+            glance(&mut app);
+            press(&mut app, KeyCode::Enter);
+            for _ in 0..3 {
+                press(&mut app, KeyCode::Tab);
+            }
+            let step = app.play.as_ref().unwrap().step().clone();
+            app.paste("!");
+            ctrl(&mut app, 'r');
+            assert_eq!(app.play.as_ref().unwrap().cells, FULL);
+            app.play.as_mut().unwrap().editor = Editor::new("", Play::many(&step));
+            app.paste(&step.solution);
+            ctrl(&mut app, 'r');
+            assert!(app.play.as_ref().unwrap().solved, "{}", app.patients[at].id);
+            assert_eq!(app.rescued(at), Some(app.par(at)));
+            glance(&mut app);
+            press(&mut app, KeyCode::Char('r'));
+            press(&mut app, KeyCode::Char('r'));
+            assert!(!app.play.as_ref().unwrap().solved);
+        }
+    }
+
+    #[test]
+    fn themes_can_be_tried_and_kept() {
+        let mut app = App::new(Save::default());
+        press(&mut app, KeyCode::Up);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.screen, Screen::Themes);
+        for _ in 0..THEMES.len() {
+            glance(&mut app);
+            press(&mut app, KeyCode::Down);
+        }
+        press(&mut app, KeyCode::Down);
+        assert_eq!(look().id, THEMES[1].id);
+        press(&mut app, KeyCode::Esc);
+        assert_eq!(look().id, THEMES[0].id);
+        for theme in THEMES.iter().skip(1) {
+            press(&mut app, KeyCode::F(2));
+            assert_eq!(app.save.theme, theme.id);
+        }
+        let app = App::new(app.save);
+        assert_eq!(app.theme, THEMES.len() - 1);
+    }
+
+    #[test]
     fn mistakes_end_in_a_blackout_and_a_fresh_start() {
         let mut app = App::new(Save::default());
         press(&mut app, KeyCode::Enter);
@@ -2050,13 +2521,13 @@ mod tests {
     fn the_lab_runs_every_language() {
         let mut app = App::new(Save::default());
         app.screen = Screen::Lab;
-        look(&mut app);
+        glance(&mut app);
         for _ in 0..6 {
             ctrl(&mut app, 'r');
             for _ in 0..30 {
                 app.tick();
             }
-            look(&mut app);
+            glance(&mut app);
             press(&mut app, KeyCode::Right);
             press(&mut app, KeyCode::Char(' '));
             press(&mut app, KeyCode::Tab);
@@ -2069,6 +2540,22 @@ mod tests {
 
     #[test]
     fn prose_marks_are_closed() {
+        for patient in content::patients() {
+            let step = patient.step;
+            for text in [
+                &step.say,
+                &step.task,
+                &step.after,
+                &step.hints[0],
+                &step.hints[1],
+            ] {
+                for line in text.lines() {
+                    assert!(line.matches('`').count().is_multiple_of(2), "{line}");
+                    let outside: String = line.split('`').step_by(2).collect();
+                    assert!(outside.matches('*').count().is_multiple_of(2), "{line}");
+                }
+            }
+        }
         for track in content::load() {
             for lesson in &track.lessons {
                 for step in &lesson.steps {
@@ -2100,7 +2587,7 @@ mod tests {
         for track in content::load() {
             for lesson in &track.lessons {
                 for step in lesson.steps.iter().filter(|s| s.kind == Kind::Define) {
-                    let size = definition_lines(step, 78, TEXT).len();
+                    let size = definition_lines(step, 78, look().text).len();
                     assert!(size + 4 <= 28, "{} needs {size}", step.term);
                 }
             }

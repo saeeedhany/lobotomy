@@ -1,4 +1,5 @@
-use crate::ui::{BLOOD, FLESH, FLESH_DARK, TEXT, track_color};
+use crate::theme::look;
+use crate::ui::track_color;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
@@ -51,6 +52,86 @@ fn fade(color: Color, amount: f64) -> Color {
     Color::Rgb(mix(r), mix(g), mix(b))
 }
 
+fn sign(seed: u64) -> (char, usize) {
+    let world = (seed % 6) as usize;
+    let set = SYMBOLS[world];
+    (set[(seed >> 7) as usize % set.len()], world)
+}
+
+fn lonely(buffer: &Buffer, area: Rect, x: u16, y: u16) -> bool {
+    let near = x.saturating_sub(3).max(area.x)..(x + 4).min(area.right());
+    near.into_iter().all(|x| buffer[(x, y)].symbol() == " ")
+}
+
+pub fn dust(buffer: &mut Buffer, area: Rect, tick: u64) {
+    let tall = u64::from(area.height) + 6;
+    for x in (0..area.width).step_by(3) {
+        let seed = noise(u64::from(x), 77);
+        if seed.is_multiple_of(3) {
+            continue;
+        }
+        let pace = 9 + (seed >> 8) % 14;
+        let place = (tick / pace + (seed >> 20)) % tall;
+        let Some(y) = (tall - 1)
+            .checked_sub(place)
+            .filter(|y| *y < u64::from(area.height))
+        else {
+            continue;
+        };
+        let (glyph, _) = sign(noise(seed, (tick / pace + (seed >> 20)) / tall));
+        let (x, y) = (area.x + x, area.y + y as u16);
+        if lonely(buffer, area, x, y) {
+            buffer[(x, y)].set_char(glyph).set_fg(look().edge);
+        }
+    }
+}
+
+pub fn confetti(buffer: &mut Buffer, area: Rect, age: u64) {
+    if age > PARTY || area.width == 0 {
+        return;
+    }
+    for n in 0..u64::from(area.width) {
+        let seed = noise(n, 4242);
+        let wait = (seed >> 10) % 18;
+        let Some(time) = age.checked_sub(wait) else {
+            continue;
+        };
+        let speed = 0.35 + ((seed >> 20) % 100) as f64 / 90.0;
+        let time = time as f64;
+        let y = time * speed + time * time * 0.012;
+        let sway = ((time * 0.25) + (seed % 60) as f64).sin() * 1.6;
+        let x = ((seed >> 30) % u64::from(area.width)) as f64 + sway;
+        if x < 0.0 || x >= f64::from(area.width) || y >= f64::from(area.height) {
+            continue;
+        }
+        let (glyph, world) = sign(seed >> 3);
+        let (x, y) = (area.x + x as u16, area.y + y as u16);
+        if lonely(buffer, area, x, y) {
+            buffer[(x, y)].set_char(glyph).set_fg(track_color(world));
+        }
+    }
+}
+
+pub fn dissolve(buffer: &mut Buffer, area: Rect, age: u64) {
+    if age >= FADE {
+        return;
+    }
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            let seed = noise(u64::from(x), u64::from(y));
+            if seed % FADE > age {
+                let (glyph, world) = sign(seed >> 5);
+                let cell = &mut buffer[(x, y)];
+                cell.reset();
+                cell.set_bg(look().bg);
+                if seed.is_multiple_of(5) {
+                    cell.set_char(glyph).set_fg(fade(track_color(world), 0.6));
+                }
+            }
+        }
+    }
+}
+
 pub fn brain(buffer: &mut Buffer, area: Rect, tick: u64, rewired: &[f64; 6]) {
     for y in 0..area.height {
         for x in 0..area.width {
@@ -78,12 +159,16 @@ pub fn brain(buffer: &mut Buffer, area: Rect, tick: u64, rewired: &[f64; 6]) {
                     d if d < 0.75 => '▒',
                     _ => '▓',
                 };
-                let base = if depth < 0.45 { FLESH_DARK } else { FLESH };
+                let base = if depth < 0.45 {
+                    look().flesh_dark
+                } else {
+                    look().flesh
+                };
                 (glyph, fade(base, pulse * (0.6 + 0.4 * depth)))
             };
             let cell = &mut buffer[(area.x + x, area.y + y)];
             cell.set_char(glyph);
-            cell.set_fg(if spark { TEXT } else { color });
+            cell.set_fg(if spark { look().text } else { color });
         }
     }
 }
@@ -113,6 +198,8 @@ const Y: [&str; 9] = [
     "", "", "##  ##", "##  ##", "##  ##", " #####", "    ##", "#####", "",
 ];
 
+pub const PARTY: u64 = 60;
+pub const FADE: u64 = 7;
 pub const LOGO_WIDTH: u16 = 55;
 pub const LOGO_HEIGHT: u16 = 4;
 
@@ -141,9 +228,9 @@ pub fn logo(buffer: &mut Buffer, x: u16, y: u16, tick: u64) {
                 };
                 let shine = (tick as f64 * 0.05 - f64::from(left + column) * 0.12).sin();
                 let color = if cut {
-                    BLOOD
+                    look().blood
                 } else {
-                    fade(FLESH, 0.92 + 0.14 * shine)
+                    fade(look().flesh, 0.92 + 0.14 * shine)
                 };
                 buffer[(left + column, y + line)]
                     .set_char(glyph)
@@ -151,7 +238,7 @@ pub fn logo(buffer: &mut Buffer, x: u16, y: u16, tick: u64) {
             }
         }
         if cut && (tick / 12).is_multiple_of(3) {
-            buffer[(left + width, y)].set_char('▝').set_fg(BLOOD);
+            buffer[(left + width, y)].set_char('▝').set_fg(look().blood);
         }
         left += width + 1;
     }

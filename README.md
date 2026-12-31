@@ -27,6 +27,12 @@ As you finish lessons, the brain on the title screen turns from flesh into symbo
 
 **Shock therapy** asks you six random things from lessons you have finished. The **codex** keeps the definitions you have earned. The **free lab** lets you run all six languages with no questions.
 
+**Intensive care** holds 29 hard cases, from five letter palindromes to a prime number finder, a square of stars in Brainfuck, and counting built from S and K. There are two hints and no answers. Mistakes cost nothing, but your solution is measured against the size of the doctor's. Match it for a star, or beat it.
+
+## Themes
+
+There are ten: Flesh, Phosphor, Candle, Paper, Gruvbox, Nord, Tokyo Night, Catppuccin, Rose Pine, and Terminal, which uses the colours of your own terminal. Pick one in the menu, or press `F2` anywhere to wear the next one.
+
 ## Install
 
 ```
@@ -38,4 +44,4 @@ It needs a terminal with true colour and at least 76 by 22 characters. Progress 
 
 ## Add a lesson
 
-Lessons are plain TOML in `content/`. Every exercise carries its own solution, and `cargo test` checks that the solution works, that each known mistake is really a mistake, and that the whole game can be played to the end.
+Lessons are plain TOML in `content/`. Every exercise carries its own solution, and `cargo test` checks that the solution works, that each known mistake is really a mistake, and that the whole game can be played to the end. The hard cases live in `content/ward.toml` and are checked the same way.

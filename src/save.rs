@@ -6,6 +6,10 @@ use std::{env, fs, io};
 #[derive(Serialize, Deserialize, Default, Debug)]
 pub struct Save {
     pub done: BTreeMap<String, u8>,
+    #[serde(default)]
+    pub saved: BTreeMap<String, usize>,
+    #[serde(default)]
+    pub theme: String,
     #[serde(skip)]
     path: Option<PathBuf>,
 }
@@ -33,6 +37,16 @@ impl Save {
     pub fn finish(&mut self, key: String, cells: u8) -> io::Result<()> {
         let best = self.done.entry(key).or_insert(0);
         *best = cells.max(*best);
+        self.write()
+    }
+
+    pub fn rescue(&mut self, id: &str, size: usize) -> io::Result<()> {
+        let best = self.saved.entry(id.to_string()).or_insert(size);
+        *best = size.min(*best);
+        self.write()
+    }
+
+    pub fn write(&self) -> io::Result<()> {
         let Some(path) = &self.path else {
             return Ok(());
         };

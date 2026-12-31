@@ -1,0 +1,649 @@
+[[patient]]
+id = "palindrome"
+title = "Five letter mirrors"
+world = 0
+level = 1
+[patient.step]
+kind = "regex"
+say = '''Some words read the same from both ends. A pattern has no idea what backwards means. But it can remember.'''
+task = '''Catch every word of exactly five letters that reads the same in both directions.'''
+hints = ['''Which letters are free, and which ones have no choice?''', '''Remember the first two letters. Then the middle one. Then ask for them back, in which order?''']
+after = '''You wrote a mirror with two pockets. For a mirror of any length you would need endless pockets, and that is exactly what a regular expression does not have.'''
+text = '''level hello radar
+noon kayak table
+stats civics'''
+hidden = '''refer rotor motor
+solos solo'''
+solution = '''\b(\w)(\w)\w\2\1\b'''
+
+[[patient]]
+id = "norepeat"
+title = "No letter twice"
+world = 0
+level = 2
+[patient.step]
+kind = "regex"
+say = '''Every line is one word. You want the words in which no letter comes back later. It is easier to say what must not happen.'''
+task = '''Catch whole lines in which no letter appears twice.'''
+hints = ['''Describe a word with a repeated letter first. That is a letter, then anything, then the same letter.''', '''Now forbid it, before you take the line.''']
+after = '''Hard to say what you want, easy to say what you refuse. That is what a negative lookahead is for.'''
+text = '''lobotomy
+brain
+scalpel
+nurse
+neuron'''
+hidden = '''doctor
+ward
+stitch
+pulse'''
+solution = '''^(?!.*(.).*\1).+$'''
+
+[[patient]]
+id = "commas"
+title = "Read the big number"
+world = 0
+level = 2
+[patient.step]
+kind = "replace"
+say = '''1234567 is hard to read, 1,234,567 is not. You did this before for a single comma. Now the number may be any length.'''
+task = '''Put a comma between every three digits, counted from the right. Leave short numbers alone.'''
+hints = ['''You replace an empty spot. What stands behind the spot, and what stands in front of it?''', '''In front of it: groups of three digits, one or more of them, and then the number ends.''']
+after = '''Nothing was removed. You found places, and not text.'''
+text = '''7654321 people
+1000 beds, 999 full'''
+hidden = '''12 of 1234567890
+room b250 and b1250'''
+solution = '''s/(?<=\d)(?=(\d{3})+\b)/,/g'''
+
+[[patient]]
+id = "quoted"
+title = "The comma that counts"
+world = 0
+level = 3
+[patient.step]
+kind = "regex"
+say = '''A line of data, split by commas. But some fields are in quotes, and a comma inside quotes is only a comma.'''
+task = '''Catch only the commas that are outside of the quotes.'''
+hints = ['''How can you tell that you are outside, if you may only look ahead? Count quotes.''', '''Outside means that an even number of quotes is still to come before the line ends.''']
+after = '''Inside or outside is a question of odd or even. A machine with two states could tell you the same.'''
+text = '''ann,"rome, italy",42
+"a,b","c,d"
+one,two,"three"'''
+hidden = '''"x, y, z",1,2
+plain,"q,",end'''
+solution = ''',(?=([^"]*"[^"]*")*[^"]*$)'''
+
+[[patient]]
+id = "nested"
+title = "Brackets in brackets"
+world = 0
+level = 3
+[patient.step]
+kind = "regex"
+say = '''Match the outer pair of round brackets, with everything in it. There may be more brackets inside, but never deeper than one level.'''
+task = '''Catch each outer bracket group as one piece, inner groups included.'''
+hints = ['''What may stand between the outer brackets? Either a harmless character, or something else that is whole.''', '''The something else is a small bracket group with no brackets in it.''']
+after = '''One level costs one copy of the pattern inside itself. Every new level costs another copy. No finite pattern handles all of them.'''
+text = '''f(a) + g(b(c)d)
+(x)(y(z))'''
+hidden = '''((a)(b)) and (c
+h() - (1(2)3(4)5)'''
+solution = '''\((?:[^()]|\([^()]*\))*\)'''
+
+[[patient]]
+id = "address"
+title = "Four numbers, three dots"
+world = 0
+level = 3
+[patient.step]
+kind = "regex"
+say = '''The classic. An address is four numbers from 0 to 255 with dots between them. No zeros in front, nothing before it, nothing after it.'''
+task = '''Catch the whole line only if it is a valid IPv4 address.'''
+hints = ['''Write the number from 0 to 255 first. It needs four cases.''', '''Repeat number and separator four times. The separator is a dot, or the end.''']
+after = '''It works, and nobody wants to read it. In real life, split on the dots and compare numbers. Knowing when not to use a regex is the last lesson of regex.'''
+text = '''192.168.1.1
+256.1.1.1
+10.0.0
+255.255.255.255
+01.2.3.4'''
+hidden = '''1.2.3.4.
+0.0.0.0
+1.2.3.4.5
+99.249.250.199
+1.2.3.260'''
+solution = '''^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(?!$)|$)){4}$'''
+
+[[patient]]
+id = "three"
+title = "Divisible by three"
+world = 0
+level = 3
+[patient.step]
+kind = "regex"
+say = '''Whole lines of binary digits. Catch the ones that are divisible by three. No, a regex can not calculate. But you built a machine that did this, and every machine can be written as a regex.'''
+task = '''Catch the lines whose binary value is divisible by 3: 0, 11, 110, 1001 and so on.'''
+hints = ['''Draw the machine with states 0, 1 and 2. You start in 0 and must come back to 0. Which round trips are there?''', '''One trip is just 0. The other goes to state 1, visits state 2 as often as it likes, and comes home.''']
+after = '''There is no arithmetic in there. Only the shape of all the walks that come home.'''
+text = '''0
+1
+11
+101
+110
+1001
+1010'''
+hidden = '''1111
+10010
+10011
+111111
+1000000
+10101'''
+solution = '''^(0|1(01*0)*1)+$'''
+
+[[patient]]
+id = "primes"
+title = "The prime finder"
+world = 0
+level = 3
+[patient.step]
+kind = "regex"
+say = '''Each line is a number written in bars, so 5 is 11111. There is a famous pattern that finds the prime numbers. It is slow, it is absurd, and you already own every piece of it.'''
+task = '''Catch the lines whose length is a prime number.'''
+hints = ['''A number is not prime if it can be cut into equal pieces, each of them longer than one.''', '''A piece is two or more bars. Remember it, and ask for the same piece again and again, until the end. Forbid that.''']
+after = '''A search tool just did number theory. It tried every possible piece, and that is why it is terribly slow.'''
+text = '''1
+11
+111
+1111
+11111
+111111
+1111111'''
+hidden = '''11111111
+111111111
+1111111111
+11111111111
+1111111111111'''
+solution = '''^(?!(11+)\1+$)11+$'''
+
+[[patient]]
+id = "third"
+title = "Third from the end"
+world = 1
+level = 1
+[patient.step]
+kind = "code"
+lang = "machine"
+say = '''The text is made of a and b. You want to know if the third letter from the end is an a. But a machine reads from the left, and nobody tells it when the end is near.'''
+task = '''Say yes when the third letter from the end is an a.'''
+hints = ['''A machine may stand in many places at once. Let it guess.''', '''At every a, one part of it bets that this is the one. Then the bet needs exactly two more letters.''']
+after = '''With one place at a time you would need eight states. Guessing is cheaper than remembering.'''
+solution = '''start s
+accept z
+s . s
+s a p
+p . q
+q . z'''
+tests = [
+  { in = '''abb''', out = '''yes''' },
+  { in = '''bbb''', out = '''no''' },
+  { in = '''babab''', out = '''no''' },
+  { in = '''aabaa''', out = '''no''' },
+  { in = '''bbaab''', out = '''yes''' },
+  { in = '''aa''', out = '''no''' },
+  { in = '''baaa''', out = '''yes''' },
+]
+
+[[patient]]
+id = "evens"
+title = "Two lamps"
+world = 1
+level = 2
+[patient.step]
+kind = "code"
+lang = "machine"
+say = '''Two light switches, a and b. Each press flips one lamp. Both lamps are off in the beginning.'''
+task = '''Say yes when the number of a is even, and the number of b is even too.'''
+hints = ['''How many different situations can two lamps be in?''', '''Four states. From each one there is an arrow for a, and an arrow for b.''']
+after = '''Two small machines ran at the same time inside one. States multiply, they do not add.'''
+solution = '''start 0
+accept 0
+0 a 1
+1 a 0
+2 a 3
+3 a 2
+0 b 2
+2 b 0
+1 b 3
+3 b 1'''
+tests = [
+  { in = '''''', out = '''yes''' },
+  { in = '''ab''', out = '''no''' },
+  { in = '''abab''', out = '''yes''' },
+  { in = '''aabb''', out = '''yes''' },
+  { in = '''a''', out = '''no''' },
+  { in = '''abba''', out = '''yes''' },
+  { in = '''babb''', out = '''no''' },
+  { in = '''bab''', out = '''no''' },
+]
+
+[[patient]]
+id = "aba"
+title = "The forbidden word"
+world = 1
+level = 2
+[patient.step]
+kind = "code"
+lang = "machine"
+say = '''The text is made of a and b, and one thing must never appear in it.'''
+task = '''Say yes when aba appears nowhere in the text.'''
+hints = ['''How much of aba have you seen so far? Nothing, a, or ab.''', '''After ab, an a has to be deadly. A missing arrow is deadly enough. And after ab, where does a b send you?''']
+after = '''The states are not places. They are answers to the question: how close am I to trouble?'''
+solution = '''start s
+accept s x y
+s b s
+s a x
+x a x
+x b y
+y b s'''
+tests = [
+  { in = '''''', out = '''yes''' },
+  { in = '''aba''', out = '''no''' },
+  { in = '''abba''', out = '''yes''' },
+  { in = '''aabab''', out = '''no''' },
+  { in = '''bbabb''', out = '''yes''' },
+  { in = '''abbaab''', out = '''yes''' },
+  { in = '''babaa''', out = '''no''' },
+  { in = '''aaab''', out = '''yes''' },
+]
+
+[[patient]]
+id = "five"
+title = "Divisible by five"
+world = 1
+level = 3
+[patient.step]
+kind = "code"
+lang = "machine"
+say = '''You did three. Five is the same idea with more legs, and this time you may not copy.'''
+task = '''Read a binary number, and say yes when it is divisible by 5.'''
+hints = ['''Each state is a remainder. A new digit doubles the number, and adds the digit.''', '''From remainder 3, reading 1, you get 3 times 2 plus 1. That is 7, so the remainder is 2.''']
+after = '''Any divisor works the same way. The machine never knows the number, only what is left of it.'''
+solution = '''start 0
+accept 0
+0 0 0
+0 1 1
+1 0 2
+1 1 3
+2 0 4
+2 1 0
+3 0 1
+3 1 2
+4 0 3
+4 1 4'''
+tests = [
+  { in = '''0''', out = '''yes''' },
+  { in = '''101''', out = '''yes''' },
+  { in = '''1010''', out = '''yes''' },
+  { in = '''111''', out = '''no''' },
+  { in = '''1111''', out = '''yes''' },
+  { in = '''11001''', out = '''yes''' },
+  { in = '''11010''', out = '''no''' },
+  { in = '''100''', out = '''no''' },
+  { in = '''100011''', out = '''yes''' },
+]
+
+[[patient]]
+id = "double"
+title = "Seeing double"
+world = 2
+level = 1
+[patient.step]
+kind = "code"
+lang = "markov"
+say = '''Every letter has to appear twice, right next to itself. If you simply write a rule that turns a into aa, you will wait forever.'''
+task = '''Double each a and each b. So abb becomes aabbbb.'''
+hints = ['''You need something that remembers which letters are done.''', '''Let a star walk through the text. The rule that creates it comes last, and the rule that removes it stops everything.''']
+after = '''The star is a finger. As soon as you have a finger, you have a computer.'''
+solution = '''*a -> aa*
+*b -> bb*
+* =>
+-> *'''
+tests = [
+  { in = '''abb''', out = '''aabbbb''' },
+  { in = '''a''', out = '''aa''' },
+  { in = '''baba''', out = '''bbaabbaa''' },
+]
+
+[[patient]]
+id = "plusone"
+title = "One more"
+world = 2
+level = 2
+[patient.step]
+kind = "code"
+lang = "markov"
+say = '''Binary again, but this time it stays binary. Add one to the number.'''
+task = '''Add 1 to a binary number. So 1011 becomes 1100, and 111 becomes 1000.'''
+hints = ['''Where does adding begin? How do you get there?''', '''Walk a star to the right end and turn it into a plus. A 1 before the plus becomes 0, and the plus moves on. A 0 before it becomes 1, and that is all.''']
+after = '''That plus is the carry you learned at school. It had a symbol all along.'''
+solution = '''*0 -> 0*
+*1 -> 1*
+* -> +
+0+ => 1
+1+ -> +0
++ => 1
+-> *'''
+tests = [
+  { in = '''0''', out = '''1''' },
+  { in = '''1''', out = '''10''' },
+  { in = '''1011''', out = '''1100''' },
+  { in = '''111''', out = '''1000''' },
+  { in = '''10100''', out = '''10101''' },
+]
+
+[[patient]]
+id = "reverse"
+title = "Backwards"
+world = 2
+level = 3
+[patient.step]
+kind = "code"
+lang = "markov"
+say = '''Turn the text around. It sounds harmless. It took a mathematician to write this down properly.'''
+task = '''Reverse a text made of a and b. So aab becomes baa.'''
+hints = ['''A star can carry one letter to the right, past all the others.''', '''Start a new star each time nothing else fits. Two stars side by side mean that everything has been carried. Then clean up.''']
+after = '''Markov used almost the same rules as an example in his own book.'''
+solution = '''** -> #
+#a -> a#
+#b -> b#
+#* -> #
+# =>
+*aa -> a*a
+*ab -> b*a
+*ba -> a*b
+*bb -> b*b
+-> *'''
+tests = [
+  { in = '''aab''', out = '''baa''' },
+  { in = '''ab''', out = '''ba''' },
+  { in = '''abbb''', out = '''bbba''' },
+  { in = '''babaa''', out = '''aabab''' },
+]
+
+[[patient]]
+id = "times"
+title = "Bars times bars"
+world = 2
+level = 3
+[patient.step]
+kind = "code"
+lang = "markov"
+say = '''Numbers are bars, and there is an x between them. Multiply. There is no counter, no variable, and no idea of a number.'''
+task = '''Multiply. So ||x||| becomes ||||||.'''
+hints = ['''Each bar on the left has to visit every bar on the right, and leave something behind.''', '''Turn a left bar into a visitor B that walks over the right side. Each time it passes a bar, it drops a c. At the end, count only the c.''']
+after = '''Every pair met exactly once. That is what multiplication is.'''
+solution = '''B| -> |cB
+Bc -> cB
+B ->
+|x -> xB
+x -> y
+y| -> y
+yc -> |y
+y ->'''
+tests = [
+  { in = '''||x|||''', out = '''||||||''' },
+  { in = '''|x|''', out = '''|''' },
+  { in = '''|||x|||''', out = '''|||||||||''' },
+  { in = '''||||x|''', out = '''||||''' },
+]
+
+[[patient]]
+id = "last"
+title = "The last word"
+world = 3
+level = 1
+[patient.step]
+kind = "code"
+lang = "brainfuck"
+say = '''Read everything. Print only the last character. There is a very short way to do it.'''
+task = '''Print the last character of the input.'''
+hints = ['''You do not need to forget the old characters. There are plenty of boxes.''', '''Give each character its own box. When the input is over, you stand on an empty one.''']
+after = '''Seven symbols. You did not search for the end, you fell off it.'''
+solution = ''',[>,]<.'''
+tests = [
+  { in = '''brain''', out = '''n''' },
+  { in = '''x''', out = '''x''' },
+  { in = '''knife!''', out = '''!''' },
+]
+
+[[patient]]
+id = "countdown"
+title = "Countdown"
+world = 3
+level = 2
+[patient.step]
+kind = "code"
+lang = "brainfuck"
+say = '''Read one digit. Then print every digit from there down to 0.'''
+task = '''For the input 5, print 543210.'''
+hints = ['''You need the digit two times: once as a character to print, once as a number to count with.''', '''Copy it, take 48 away from one copy, add 1 to that count. Then loop: print the character, make it smaller, make the count smaller.''']
+after = '''The same thing in two forms, walking down the stairs side by side.'''
+solution = ''',[->+>+<<]>>>++++++[<-------->-]<+[<.->-]'''
+tests = [
+  { in = '''5''', out = '''543210''' },
+  { in = '''0''', out = '''0''' },
+  { in = '''9''', out = '''9876543210''' },
+]
+
+[[patient]]
+id = "dedupe"
+title = "Stutter"
+world = 3
+level = 3
+[patient.step]
+kind = "code"
+lang = "brainfuck"
+say = '''The input stutters. Print each character only if it is different from the one before it.'''
+task = '''Remove repeated neighbours. So aabbba becomes aba.'''
+hints = ['''Different means that the difference is not 0. And a loop is an if.''', '''Keep the previous character in one box. Make two copies of the new one, and take the previous away from the first copy. If something is left, print the second.''']
+after = '''To compare two things you had to destroy one of them. So you made a copy first. Surgery.'''
+solution = '''>,[[->+>+<<]<[->>-<<]>>[[-]>.<]>[-<<<+>>>]<<,]'''
+tests = [
+  { in = '''aabbba''', out = '''aba''' },
+  { in = '''hello''', out = '''helo''' },
+  { in = '''zzz''', out = '''z''' },
+  { in = '''abc''', out = '''abc''' },
+]
+
+[[patient]]
+id = "square"
+title = "Square of stars"
+world = 3
+level = 3
+[patient.step]
+kind = "code"
+lang = "brainfuck"
+say = '''Read one digit n, and print n times n stars. That is a loop in a loop, and the inner loop eats its own counter.'''
+task = '''For the input 3, print 9 stars.'''
+hints = ['''The outer loop runs n times. In each round the inner loop needs a fresh n.''', '''While the inner loop counts down, let it build a copy next door. After it, move the copy back.''']
+after = '''Nothing is free on the tape. Every number you want to use twice has to be rebuilt.'''
+solution = ''',>++++++[<-------->-]<[->+>+<<]>>>++++++[->+++++++<]<<[->[->+>.<<]>[-<+>]<<]'''
+tests = [
+  { in = '''3''', out = '''*********''' },
+  { in = '''1''', out = '''*''' },
+  { in = '''0''', out = '''''' },
+  { in = '''4''', out = '''****************''' },
+]
+
+[[patient]]
+id = "hello"
+title = "Hello World!"
+world = 3
+level = 3
+[patient.step]
+kind = "code"
+lang = "brainfuck"
+say = '''You cannot leave without doing this once. Any program that prints it is fine. A short one is something else.'''
+task = '''Print Hello World! exactly like that.'''
+hints = ['''The letters live around 72, 100 and 32. Bring several boxes near these numbers with one loop in another.''', '''Then only small steps are left. Print from the box that is nearest to the next letter.''']
+after = '''Every programmer writes this program first. You wrote it last, and by hand.'''
+solution = '''++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.'''
+tests = [
+  { in = '''''', out = '''Hello World!''' },
+]
+
+[[patient]]
+id = "gauss"
+title = "Do not count"
+world = 4
+level = 1
+[patient.step]
+kind = "code"
+lang = "befunge"
+say = '''Read a number n, and print the sum of all numbers from 1 to n. You could walk in a circle for this. A schoolboy once found something better.'''
+task = '''For the input 100, print 5050.'''
+hints = ['''Pair the first with the last, the second with the one before the last. What does each pair add up to?''', '''It is n times n plus 1, divided by 2. You need n two times.''']
+after = '''The fastest loop is the one you do not walk.'''
+solution = '''&:1+*2/.@'''
+tests = [
+  { in = '''100''', out = '''5050''' },
+  { in = '''1''', out = '''1''' },
+  { in = '''7''', out = '''28''' },
+  { in = '''1000''', out = '''500500''' },
+]
+
+[[patient]]
+id = "factorial"
+title = "All the way down"
+world = 4
+level = 2
+[patient.step]
+kind = "code"
+lang = "befunge"
+say = '''Read n, and multiply all the numbers from n down to 1. This time there is no shortcut, so you have to walk.'''
+task = '''For the input 5, print 120.'''
+hints = ['''Build the pile first: n, then n minus 1, down to 0. Then come back up, and multiply.''', '''Two loops. The first copies the top and takes one away until it reaches 0. The second multiplies the two on top, until only one is left.''']
+after = '''You used the pile as a memory for a whole row of numbers. That is what recursion does when nobody is looking.'''
+solution = '''&>:1-:v v *_$.@ 
+ ^    _$>\:^'''
+tests = [
+  { in = '''5''', out = '''120''' },
+  { in = '''1''', out = '''1''' },
+  { in = '''3''', out = '''6''' },
+  { in = '''10''', out = '''3628800''' },
+]
+
+[[patient]]
+id = "gcd"
+title = "What they share"
+world = 4
+level = 3
+[patient.step]
+kind = "code"
+lang = "befunge"
+say = '''Two numbers. Find the largest number that divides both of them. The method is 2300 years old, and it fits on a napkin.'''
+task = '''Read two numbers, and print their greatest common divisor.'''
+hints = ['''Replace the pair a, b by the pair b, a % b. Stop when the second one is 0.''', '''You need b two times, but it is on top of a. Store it in the map with p, and get it back with g.''']
+after = '''Euclid had no computer. He did have a loop, and a very good reason for it to end.'''
+solution = '''&&>:#v_$.@
+     >:00p%00g\v
+  ^            <'''
+tests = [
+  { in = '''48 36''', out = '''12''' },
+  { in = '''7 5''', out = '''1''' },
+  { in = '''100 75''', out = '''25''' },
+  { in = '''9 27''', out = '''9''' },
+]
+
+[[patient]]
+id = "swap"
+title = "Change of order"
+world = 5
+level = 2
+[patient.step]
+kind = "code"
+lang = "ski"
+say = '''A function f, and two things. Give them to f in the wrong order.'''
+task = '''Turn f x y into f y x.'''
+hints = ['''S hands one thing to two others. You want y to reach f before x does.''', '''After f and x you want something that waits for y: S f (K x). Now build that from f and x.''']
+after = '''Books call this one C. With it, and a few friends, you never need brackets again.'''
+solution = '''S (S (K (S (K S) K)) S) (K K)'''
+tests = [
+  { in = '''f x y''', out = '''f y x''' },
+  { in = '''K a b''', out = '''b''' },
+]
+
+[[patient]]
+id = "twice"
+title = "The same again"
+world = 5
+level = 1
+[patient.step]
+kind = "code"
+lang = "ski"
+say = '''A function that wants two things, and you have only one. So give it the same thing two times.'''
+task = '''Turn f x into f x x.'''
+hints = ['''S f g x is f x (g x). What must g x be?''', '''g has to be I. But g arrives as K I f, if S gets to work first.''']
+after = '''This one is called W. It copies, and copying is where all the trouble in the world begins.'''
+solution = '''S S (K I)'''
+tests = [
+  { in = '''f x''', out = '''f x x''' },
+  { in = '''K a''', out = '''a''' },
+]
+
+[[patient]]
+id = "and"
+title = "Both of them"
+world = 5
+level = 2
+[patient.step]
+kind = "code"
+lang = "ski"
+say = '''True is K, and false is K I. True picks the first of two things, false picks the second.'''
+task = '''Take two truth values p and q. Give true only when both are true.'''
+hints = ['''If p is true, the answer is q. If p is false, the answer is false. So it is p q (K I).''', '''S S g p q becomes p q (g p q). Which g forgets both, and gives K I?''']
+after = '''Logic is only choosing. There was never anything else in it.'''
+solution = '''S S (K (K (K I)))'''
+tests = [
+  { in = '''K K a b''', out = '''a''' },
+  { in = '''K (K I) a b''', out = '''b''' },
+  { in = '''(K I) K a b''', out = '''b''' },
+  { in = '''(K I) (K I) a b''', out = '''b''' },
+]
+
+[[patient]]
+id = "successor"
+title = "Plus one, from nothing"
+world = 5
+level = 3
+[patient.step]
+kind = "code"
+lang = "ski"
+say = '''Here a number is an action. The number n takes f and x, and does f to x, n times. So K I is 0, because it does nothing, and I is 1.'''
+task = '''Take a number n, and give the next number: do f one more time.'''
+hints = ['''You want n f x to become f (n f x). First do n, and then f once more.''', '''One after another is S (K S) K. Give it f, and give it n f. S can hand f to both.''']
+after = '''Numbers, made of doing something again. You just built counting, from three letters.'''
+solution = '''S (S (K S) K)'''
+tests = [
+  { in = '''(K I) f x''', out = '''f x''' },
+  { in = '''I f x''', out = '''f (f x)''' },
+  { in = '''(S (S (K S) K) I) f x''', out = '''f (f (f x))''' },
+]
+
+[[patient]]
+id = "vireo"
+title = "The vireo"
+world = 5
+level = 3
+[patient.step]
+kind = "code"
+lang = "ski"
+say = '''A pair of things that waits for a question. It takes x and y, and then whoever comes last gets them both.'''
+task = '''Turn x y f into f x y.'''
+hints = ['''Work from the inside. A thing that takes f and gives f x y is S (S I (K x)) (K y).''', '''Now take the y out of it, and then the x. Each time ask: does this part contain it? If not, K. If it does, S.''']
+after = '''x and y sit in there, and wait. That is a data structure: a function that has not been asked yet.'''
+solution = '''S (S (K S) (S (K K) (S (K S) (S (K (S I)) K)))) (K K)'''
+tests = [
+  { in = '''x y f''', out = '''f x y''' },
+  { in = '''a b K''', out = '''a''' },
+  { in = '''a b (K I)''', out = '''b''' },
+]

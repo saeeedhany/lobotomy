@@ -155,3 +155,26 @@ pub fn load() -> Vec<Track> {
         })
         .collect()
 }
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Patient {
+    pub id: String,
+    pub title: String,
+    pub world: usize,
+    pub level: usize,
+    pub step: Step,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ward {
+    patient: Vec<Patient>,
+}
+
+pub fn patients() -> Vec<Patient> {
+    match toml::from_str::<Ward>(include_str!("../content/ward.toml")) {
+        Ok(ward) => ward.patient,
+        Err(error) => panic!("content/ward.toml: {error}"),
+    }
+}

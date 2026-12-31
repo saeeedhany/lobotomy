@@ -7,6 +7,7 @@ mod judge;
 mod lang;
 mod pattern;
 mod save;
+mod theme;
 mod ui;
 
 use ratatui::crossterm::event::{

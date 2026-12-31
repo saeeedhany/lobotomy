@@ -49,6 +49,14 @@ pub fn targets(step: &Step, text: &str) -> Vec<Span> {
     pattern::spans(&step.solution, text).unwrap_or_default()
 }
 
+pub fn size(step: &Step, answer: &str) -> usize {
+    let whole = step.kind != Kind::Code;
+    answer
+        .chars()
+        .filter(|c| whole || !c.is_whitespace())
+        .count()
+}
+
 fn squeeze(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -388,6 +396,28 @@ mod tests {
                 assert!(!lesson.tools.is_empty(), "{}", lesson.id);
             }
         }
+    }
+
+    #[test]
+    fn every_patient_can_be_saved() {
+        let mut seen = HashSet::new();
+        let mut trouble = Vec::new();
+        for patient in content::patients() {
+            let step = &patient.step;
+            assert!(seen.insert(patient.id.clone()), "{} twice", patient.id);
+            assert!((1..=3).contains(&patient.level) && patient.world < 6);
+            assert_eq!(step.hints.len(), 2, "{}", patient.id);
+            let verdict = judge(step, &step.solution);
+            if !verdict.right {
+                trouble.push(format!("{}: {}", patient.id, verdict.reply));
+            }
+            if step.kind == Kind::Regex {
+                let seen = targets(step, &full_text(step, false));
+                let all = targets(step, &full_text(step, true));
+                assert!(!seen.is_empty() && all.len() > seen.len(), "{}", patient.id);
+            }
+        }
+        assert!(trouble.is_empty(), "\n{}", trouble.join("\n"));
     }
 
     #[test]
